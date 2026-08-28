@@ -1,0 +1,396 @@
+﻿{
+  "BootstrapBlazor.Components.AutoComplete": {
+    "NoDataTip": "Không có dữ liệu",
+    "PlaceHolder": "Vui lòng nhập"
+  },
+  "BootstrapBlazor.Components.Captcha": {
+    "HeaderText": "Captcha",
+    "BarText": "Kéo sang phải để giải câu đố",
+    "FailedText": "Không tải được",
+    "LoadText": "Đang tải ..."
+  },
+  "BootstrapBlazor.Components.Calendar": {
+    "PreviousYear": "Năm trước",
+    "PreviousMonth": "Tháng trước",
+    "Today": "Hôm nay",
+    "NextMonth": "Tháng sau",
+    "NextYear": "Năm sau",
+    "PreviousWeek": "Tuần trước",
+    "WeekText": "Tuần",
+    "NextWeek": "Tuần sau",
+    "WeekHeaderText": "",
+    "WeekLists": "CN,T2,T3,T4,T5,T6,T7",
+    "WeekNumberText": "Tuần {0}",
+    "Months": "Tháng Một,Tháng Hai,Tháng Ba,Tháng Tư,Tháng Năm,Tháng Sáu,Tháng Bảy,Tháng Tám,Tháng Chín,Tháng Mười,Tháng Mười Một,Tháng Mười Hai",
+    "Title": "{0} {1}"
+  },
+  "BootstrapBlazor.Components.Cascader": {
+    "PlaceHolder": "Vui lòng chọn ..."
+  },
+  "BootstrapBlazor.Components.Console": {
+    "HeaderText": "Giám sát",
+    "LightTitle": "Ánh sáng",
+    "ClearButtonText": "Xóa",
+    "AutoScrollText": "Tự động cuộn"
+  },
+  "BootstrapBlazor.Components.DateTimePicker": {
+    "DatePlaceHolder": "Chọn ngày",
+    "TimePlaceHolder": "Chọn giờ",
+    "DateTimePlaceHolderText": "Vui lòng chọn ...",
+    "DatePlaceHolderText": "Vui lòng chọn ...",
+    "TimeFormat": "hh\\:mm\\:ss",
+    "DateFormat": "M/d/yyyy",
+    "DateTimeFormat": "M/d/yyyy HH\\:mm\\:ss",
+    "AiraPrevYearLabel": "Năm trước",
+    "AiraNextYearLabel": "Năm sau",
+    "AiraPrevMonthLabel": "Tháng trước",
+    "AiraNextMonthLabel": "Tháng sau",
+    "ClearButtonText": "Xóa",
+    "NowButtonText": "Bây giờ",
+    "ConfirmButtonText": "OK",
+    "CancelButtonText": "Hủy",
+    "YearText": "{0}",
+    "MonthText": "{0}",
+    "YearPeriodText": "{0} - {1}",
+    "Months": "Th1,Th2,Th3,Th4,Th5,Th6,Th7,Th8,Th9,Th10,Th11,Th12",
+    "MonthLists": "Th1,Th2,Th3,Th4,Th5,Th6,Th7,Th8,Th9,Th10,Th11,Th12",
+    "WeekLists": "CN,T2,T3,T4,T5,T6,T7",
+    "GenericTypeErroMessage": "DateTimePicker chỉ hỗ trợ DateTime DateTime? DateTimeOffset DateTimeOffset?",
+    "Today": "Hôm nay",
+    "Yesterday": "Hôm qua",
+    "Week": "Một tuần trước"
+  },
+  "BootstrapBlazor.Components.DateTimeRange": {
+    "SeparateText": "Đến",
+    "StartPlaceHolderText": "Ngày bắt đầu",
+    "EndPlaceHolderText": "Ngày kết thúc",
+    "ClearButtonText": "Xóa",
+    "TodayButtonText": "Hôm nay",
+    "ConfirmButtonText": "OK",
+    "DateTimeFormat": "M/d/yyyy hh\\:mm\\:ss tt",
+    "DateFormat": "M/d/yyyy",
+    "Last7Days": "7 ngày qua",
+    "Last30Days": "30 ngày qua",
+    "ThisMonth": "Tháng này",
+    "LastMonth": "Tháng trước"
+  },
+  "BootstrapBlazor.Components.BootstrapInputNumber": {
+    "ParsingErrorMessage": "Trường {0} phải là một số."
+  },
+  "BootstrapBlazor.Components.ResultDialogOption": {
+    "ButtonYesText": "Có",
+    "ButtonNoText": "Không",
+    "ButtonCloseText": "Đóng"
+  },
+  "BootstrapBlazor.Components.DropdownList": {
+    "PlaceHolder": "Vui lòng chọn ..."
+  },
+  "BootstrapBlazor.Components.Editor": {
+    "PlaceHolder": "Nhấn để chỉnh sửa"
+  },
+  "BootstrapBlazor.Components.EditorForm": {
+    "ModelInvalidOperationExceptionMessage": "ValidateForm MODEL không khớp với {0} MODEL",
+    "PlaceHolderText": "Vui lòng nhập ..."
+  },
+  "BootstrapBlazor.Components.Empty": {
+    "Text": "Không có dữ liệu"
+  },
+  "BootstrapBlazor.Components.EqualToValidator": {
+    "ErrorMessage": "Vui lòng nhập lại giá trị"
+  },
+  "BootstrapBlazor.Components.ErrorLogger": {
+    "ToastTitle": "Lỗi ứng dụng"
+  },
+  "BootstrapBlazor.Components.GoTop": {
+    "TooltipText": "Lên đầu trang"
+  },
+  "BootstrapBlazor.Components.Layout": {
+    "TooltipText": "Nhấn để mở rộng/thu gọn thanh bên"
+  },
+  "BootstrapBlazor.Components.Logout": {
+    "PrefixDisplayNameText": "Chào mừng",
+    "PrefixUserNameText": "Tài khoản:"
+  },
+  "BootstrapBlazor.Components.LogoutLink": {
+    "Text": "Đăng xuất"
+  },
+  "BootstrapBlazor.Components.Menu": {
+    "InvalidOperationExceptionMessage": "Không thể sử dụng độc lập thành phần SideMenu. Vui lòng sử dụng thành phần Menu để đặt IsVertical = true"
+  },
+  "BootstrapBlazor.Components.ModalDialog": {
+    "CloseButtonText": "Đóng",
+    "SaveButtonText": "Lưu",
+    "PrintButtonText": "In",
+    "ExportPdfButtonText": "Xuất Pdf"
+  },
+  "BootstrapBlazor.Components.MultiSelect": {
+    "PlaceHolder": "Chọn các mục ...",
+    "SelectAllText": "Tất cả",
+    "ReverseSelectText": "Đảo ngược",
+    "ClearText": "Xóa",
+    "MinErrorMessage": "Chọn ít nhất {0} mục",
+    "MaxErrorMessage": "Có thể chọn tối đa {0} mục",
+    "NoSearchDataText": "Không có kết quả"
+  },
+  "BootstrapBlazor.Components.Pagination": {
+    "GotoNavigatorLabelText": "Đến trang"
+  },
+  "BootstrapBlazor.Components.PopConfirmButton": {
+    "CloseButtonText": "Hủy",
+    "ConfirmButtonText": "OK",
+    "Content": "Bạn có chắc chắn muốn thực hiện thao tác này?"
+  },
+  "BootstrapBlazor.Components.PrintButton": {
+    "Text": "In"
+  },
+  "BootstrapBlazor.Components.Repeater": {
+    "EmptyText": "Không có dữ liệu"
+  },
+  "BootstrapBlazor.Components.Search": {
+    "SearchButtonText": "Tìm kiếm",
+    "NoDataTip": "Không tìm thấy bản ghi nào"
+  },
+  "BootstrapBlazor.Components.Select": {
+    "PlaceHolder": "Vui lòng chọn ...",
+    "NoSearchDataText": "Không có kết quả"
+  },
+  "BootstrapBlazor.Components.SelectTree": {
+    "PlaceHolder": "Vui lòng chọn ..."
+  },
+  "BootstrapBlazor.Components.StringLengthValidator": {
+    "ErrorMessage": "Vui lòng nhập giá trị nhỏ hơn hoặc bằng {{0}}"
+  },
+  "BootstrapBlazor.Components.SweetAlert": {
+    "CloseButtonText": "Đóng",
+    "CancelButtonText": "Hủy",
+    "ConfirmButtonText": "Xác nhận"
+  },
+  "BootstrapBlazor.Components.Switch": {
+    "OnInnerText": "Bật",
+    "OffInnerText": "Tắt"
+  },
+  "BootstrapBlazor.Components.Tab": {
+    "CloseCurrentTabText": "Đóng",
+    "CloseOtherTabsText": "Đóng các tab khác",
+    "CloseAllTabsText": "Đóng tất cả",
+    "NotFoundTabText": "Không tìm thấy",
+    "RefreshToolbarTooltipText": "Làm mới",
+    "FullscreenToolbarTooltipText": "Toàn màn hình",
+    "PrevTabNavLinkTooltipText": "Tab trước",
+    "NextTabNavLinkTooltipText": "Tab sau",
+    "CloseTabNavLinkTooltipText": "Đóng",
+    "ContextRefresh": "Làm mới",
+    "ContextClose": "Đóng",
+    "ContextCloseOther": "Đóng các tab khác",
+    "ContextCloseAll": "Đóng tất cả các tab",
+    "ContextFullScreen": "Toàn màn hình"
+  },
+  "BootstrapBlazor.Components.MultiFilter": {
+    "MultiFilterSearchPlaceHolderText": "Vui lòng nhập ...",
+    "MultiFilterSelectAllText": "Chọn tất cả"
+  },
+  "BootstrapBlazor.Components.Table": {
+    "AddButtonText": "Thêm",
+    "EditButtonText": "Sửa",
+    "UpdateButtonText": "Cập nhật",
+    "DeleteButtonText": "Xóa",
+    "CancelButtonText": "Hủy",
+    "SaveButtonText": "Lưu",
+    "CloseButtonText": "Đóng",
+    "CancelDeleteButtonText": "Hủy",
+    "ConfirmDeleteButtonText": "Xóa",
+    "ConfirmDeleteContentText": "Bạn có chắc chắn muốn XÓA tất cả các hàng đã chọn?",
+    "RefreshButtonText": "Làm mới",
+    "CardViewButtonText": "Xem",
+    "ColumnButtonTitleText": "Hiện/Ẩn cột",
+    "ColumnButtonText": "Cột",
+    "ExportButtonText": "Xuất",
+    "SearchPlaceholderText": "Tìm kiếm",
+    "SearchButtonText": "Tìm kiếm",
+    "ResetSearchButtonText": "Đặt lại",
+    "AdvanceButtonText": "Tìm kiếm nâng cao",
+    "AdvancedSortModalTitle": "Sắp xếp",
+    "AdvancedSortButtonText": "Sắp xếp nâng cao",
+    "CheckboxDisplayText": "Tất cả",
+    "EditModalTitle": "Sửa",
+    "AddModalTitle": "Thêm mới",
+    "LineNoText": "STT.",
+    "ColumnButtonTemplateHeaderText": "Hành động",
+    "SearchTooltip": "<div class='search-input-tooltip'>Vui lòng nhập ...</br><kbd>Enter</kbd> Tìm kiếm <kbd>ESC</kbd> Xóa</div>",
+    "SearchModalTitle": "Đang tìm kiếm",
+    "AddButtonToastTitle": "Thêm dữ liệu",
+    "AddButtonToastContent": "Thêm dữ liệu không thành công. Vui lòng cung cấp phương thức OnAddAsync",
+    "EditButtonToastTitle": "Thêm dữ liệu",
+    "EditButtonToastNotSelectContent": "Lưu dữ liệu không thành công. Vui lòng cung cấp phương thức OnSaveAsync",
+    "EditButtonToastReadonlyContent": "Không thể chỉnh sửa dữ liệu đã chọn",
+    "EditButtonToastMoreSelectContent": "Chỉ có thể SỬA một hàng",
+    "EditButtonToastNoSaveMethodContent": "Không thể SỬA dữ liệu. Vui lòng cung cấp phương thức OnSaveAsync",
+    "SaveButtonToastTitle": "Lưu dữ liệu",
+    "SaveButtonToastContent": "Lưu dữ liệu không thành công. Vui lòng cung cấp phương thức OnSaveAsync",
+    "SaveButtonToastResultContent": "Lưu dữ liệu {0}, tự động đóng sau {1} giây",
+    "SuccessText": "Thành công",
+    "FailText": "Thất bại",
+    "DeleteButtonToastTitle": "Xóa dữ liệu",
+    "DeleteButtonToastContent": "Vui lòng chọn các hàng cần XÓA, tự động đóng sau {0} giây",
+    "DeleteButtonToastResultContent": "Xóa dữ liệu {0}, tự động đóng sau {1} giây",
+    "DeleteButtonToastCanNotDeleteContent": "Có dữ liệu không thể xóa trong dữ liệu đã chọn, tự động đóng sau {0} giây",
+    "DataServiceInvalidOperationText": "Không thể cung cấp giá trị cho thuộc tính 'DataService' trên kiểu 'BootstrapBlazor.Components.Table`1[[{0}]]'. Không có dịch vụ đã đăng ký nào thuộc loại 'BootstrapBlazor.Components.IDataService`1[{0}]'.",
+    "NotSetOnTreeExpandErrorMessage": "chưa đặt tham số OnTreeExpand",
+    "UnsetText": "Tăng dần",
+    "SortAscText": "Giảm dần",
+    "SortDescText": "Không sắp xếp",
+    "EmptyText": "Không có dữ liệu",
+    "ExportToastTitle": "Xuất",
+    "ExportToastContent": "Xuất dữ liệu {0}, tự động đóng sau {1} giây",
+    "ExportToastInProgressContent": "Đang xuất dữ liệu, vui lòng đợi một lát, tự động đóng sau {0} giây",
+    "ExportCsvDropdownItemText": "MS-Csv",
+    "ExportExcelDropdownItemText": "MS-Excel",
+    "ExportPdfDropdownItemText": "Pdf",
+    "PageInfoText": "{0} - {1} Tổng {2}",
+    "PageItemsText": "{0}/trang",
+    "CopyColumnTooltipText": "Sao chép toàn bộ dữ liệu cột vào clipboard",
+    "CopyColumnCopiedTooltipText": "Đã sao chép!",
+    "ColumnWidthTooltipPrefix": "chiều rộng: ",
+    "ColumnToolboxTitle": "Công cụ",
+    "AlignLeftText": "Trái",
+    "AlignLeftTooltipText": "Nhấn để căn chỉnh văn bản trong cột này sang trái",
+    "AlignCenterText": "Giữa",
+    "AlignCenterTooltipText": "Nhấn để căn chỉnh văn bản trong cột này vào giữa",
+    "AlignRightText": "Phải",
+    "AlignRightTooltipText": "Nhấn để căn chỉnh văn bản trong cột này sang phải"
+  },
+  "BootstrapBlazor.Components.EditDialog": {
+    "CloseButtonText": "Đóng",
+    "SaveButtonText": "Lưu"
+  },
+  "BootstrapBlazor.Components.TableFilter": {
+    "ClearButtonText": "Xóa",
+    "FilterButtonText": "Lọc",
+    "BoolFilter.AllText": "Tất cả",
+    "BoolFilter.TrueText": "Đúng",
+    "BoolFilter.FalseText": "Sai",
+    "GreaterThanOrEqual": "Lớn hơn hoặc bằng",
+    "LessThanOrEqual": "Nhỏ hơn hoặc bằng",
+    "GreaterThan": "Lớn hơn",
+    "LessThan": "Nhỏ hơn",
+    "Equal": "Bằng",
+    "NotEqual": "Không bằng",
+    "Contains": "Chứa",
+    "NotContains": "Không chứa",
+    "EnumFilter.AllText": "Tất cả",
+    "NotSupportedMessage": "Loại bộ lọc không được hỗ trợ, vui lòng tùy chỉnh bộ lọc bằng FilterTemplate"
+  },
+  "BootstrapBlazor.Components.FilterLogicItem": {
+    "And": "Và",
+    "Or": "Hoặc"
+  },
+  "BootstrapBlazor.Components.SearchDialog": {
+    "ResetButtonText": "Đặt lại",
+    "QueryButtonText": "Truy vấn"
+  },
+  "BootstrapBlazor.Components.SwitchButton": {
+    "OnText": "Bật",
+    "OffText": "Tắt"
+  },
+  "BootstrapBlazor.Components.Timer": {
+    "PauseText": "Tạm dừng",
+    "ResumeText": "Tiếp tục",
+    "CancelText": "Hủy",
+    "StarText": "Bắt đầu"
+  },
+  "BootstrapBlazor.Components.Toggle": {
+    "OnText": "Mở rộng",
+    "OffText": "Thu gọn"
+  },
+  "BootstrapBlazor.Components.Transfer": {
+    "LeftPanelText": "Tất cả",
+    "RightPanelText": "Đã chọn",
+    "MinErrorMessage": "Vui lòng chọn ít nhất {0} mục",
+    "MaxErrorMessage": "Có thể chọn tối đa {0} mục"
+  },
+  "BootstrapBlazor.Components.TransferPanel": {
+    "SearchPlaceHolderString": "Vui lòng nhập ...",
+    "Text": "Danh sách"
+  },
+  "BootstrapBlazor.Components.Tree": {
+    "NotSetOnTreeExpandErrorMessage": "chưa đặt tham số OnExpandNodeAsync"
+  },
+  "BootstrapBlazor.Components.TreeView": {
+    "NotSetOnTreeExpandErrorMessage": "chưa đặt tham số OnExpandNodeAsync",
+    "ToolbarEditTitle": "Sửa nút cây",
+    "ToolbarEditLabelText": "Đổi tên"
+  },
+  "BootstrapBlazor.Components.UploadBase": {
+    "DeleteButtonText": "Xóa",
+    "BrowserButtonText": "Chọn tệp",
+    "FileExtensions": "Tệp phải có một trong các phần mở rộng sau: {0}",
+    "FileSizeValidation": "Kích thước tệp phải nhỏ hơn {0}",
+    "DropUploadText": "Kéo tệp vào đây hoặc <em>nhấn để tải lên</em>",
+    "DropFooterText": ""
+  },
+  "BootstrapBlazor.Components.Handwritten": {
+    "SaveButtonText": "Lưu",
+    "ClearButtonText": "Xóa"
+  },
+  "BootstrapBlazor.Components.SignaturePad": {
+    "SignAboveLabel": "Ký vào ô",
+    "ClearBtnTitle": "Xóa",
+    "SignatureAlertText": "Vui lòng cung cấp chữ ký trước",
+    "ChangeColorBtnTitle": "Đổi màu",
+    "UndoBtnTitle": "Hoàn tác",
+    "CloseBtnTitle": "Đóng",
+    "SaveBase64BtnTitle": "OK",
+    "SavePNGBtnTitle": "PNG",
+    "SaveJPGBtnTitle": "JPG",
+    "SaveSVGBtnTitle": "SVG"
+  },
+  "BootstrapBlazor.Components.NullableBoolItemsAttribute": {
+    "NullValueDisplayText": "Vui lòng chọn ...",
+    "TrueValueDisplayText": "Đúng",
+    "FalseValueDisplayText": "Sai"
+  },
+  "BootstrapBlazor.Components.InsertRowMode": {
+    "Last": "Cuối",
+    "First": "Đầu"
+  },
+  "BootstrapBlazor.Components.IconDialog": {
+    "LabelText": "Biểu tượng",
+    "LabelFullText": "Html",
+    "ButtonText": "Sao chép",
+    "DialogHeaderText": "Biểu tượng đã chọn",
+    "CopiedTooltipText": "Đã sao chép"
+  },
+  "BootstrapBlazor.Components.Splitting": {
+    "Text": "Đang tải ..."
+  },
+  "BootstrapBlazor.Components.QueryBuilder": {
+    "And": "và",
+    "Or": "hoặc",
+    "GreaterThanOrEqual": "Lớn hơn hoặc bằng",
+    "LessThanOrEqual": "Nhỏ hơn hoặc bằng",
+    "GreaterThan": "Lớn hơn",
+    "LessThan": "Nhỏ hơn",
+    "Equal": "Bằng",
+    "NotEqual": "Không bằng",
+    "Contains": "Chứa",
+    "NotContains": "Không chứa",
+    "GroupText": "Nhóm",
+    "ItemText": "Mục"
+  },
+  "BootstrapBlazor.Components.TableAdvancedSortDialog": {
+    "AscText": "Tăng dần",
+    "DescText": "Giảm dần"
+  },
+  "BootstrapBlazor.Components.ClockPicker": {
+    "AMText": "SA",
+    "PMText": "CH"
+  },
+  "BootstrapBlazor.Components.ThemeProvider": {
+    "AutoModeText": "Tự động",
+    "DarkModeText": "Tối",
+    "LightModeText": "Sáng"
+  },
+  "BootstrapBlazor.Components.ValidateBase": {
+    "DefaultRequiredErrorMessage": "{0} là bắt buộc."
+  }
+}

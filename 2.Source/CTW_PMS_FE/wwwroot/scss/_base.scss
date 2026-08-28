@@ -1,0 +1,137 @@
+@import 'variables';
+body {
+    margin: 0;
+    font-family: $font-family-base;
+    font-size: $font-size-base;
+    font-weight: 400;
+    line-height: $line-height-base;
+    color: $text-dark;
+    text-align: left;
+    background-color: $light-color;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+// Utilities
+.text-muted {
+    color: $text-muted !important;
+}
+
+.text-primary {
+    color: $primary-color !important;
+}
+
+.text-success {
+    color: $success-color !important;
+}
+
+.text-danger {
+    color: $danger-color !important;
+}
+
+.text-warning {
+    color: $warning-color !important;
+}
+
+.text-info {
+    color: $info-color !important;
+}
+
+.text-light {
+    color: $light-color !important;
+}
+
+.text-dark {
+    color: $dark-color !important;
+}
+
+.bg-primary {
+    background-color: $primary-color !important;
+}
+
+.bg-success {
+    background-color: $success-color !important;
+}
+
+.bg-danger {
+    background-color: $danger-color !important;
+}
+
+.bg-warning {
+    background-color: $warning-color !important;
+}
+
+.bg-info {
+    background-color: $info-color !important;
+}
+
+.bg-light {
+    background-color: $light-color !important;
+}
+
+.bg-dark {
+    background-color: $dark-color !important;
+}
+
+// Utility classes
+.d-flex {
+    display: flex;
+}
+
+.align-items-center {
+    align-items: center;
+}
+
+.justify-content-between {
+    justify-content: space-between;
+}
+
+.gap-1 {
+    gap: $spacing-sm;
+}
+
+.gap-2 {
+    gap: $spacing-md;
+}
+
+.gap-3 {
+    gap: $spacing-lg;
+}
+
+.mb-0 {
+    margin-bottom: 0;
+}
+
+.mb-1 {
+    margin-bottom: $spacing-sm;
+}
+
+.mb-2 {
+    margin-bottom: $spacing-md;
+}
+
+.mb-3 {
+    margin-bottom: $spacing-lg;
+}
+
+.mt-0 {
+    margin-top: 0;
+}
+
+.mt-1 {
+    margin-top: $spacing-sm;
+}
+
+.mt-2 {
+    margin-top: $spacing-md;
+}
+
+.mt-3 {
+    margin-top: $spacing-lg;
+}
+
+.dropdown-item:hover {
+    color: #fff;
+    text-decoration: none;
+    background-color: #0d6efd;
+} 

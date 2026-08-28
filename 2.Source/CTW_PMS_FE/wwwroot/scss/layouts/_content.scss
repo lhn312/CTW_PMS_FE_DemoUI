@@ -1,0 +1,92 @@
+@import '../variables';
+
+.content {
+    padding: $spacing-xl 0;
+    min-height: calc(100vh - 64px); // Subtract header height
+
+    &-container {
+        max-width: $container-max-width;
+        margin: 0 auto;
+        padding: 0 $spacing-md;
+    }
+
+    &-header {
+        margin-bottom: $spacing-xl;
+
+        &-title {
+            font-size: $font-size-xl;
+            font-weight: $font-weight-bold;
+            color: $text-dark;
+            margin-bottom: $spacing-sm;
+        }
+
+        &-subtitle {
+            font-size: $font-size-base;
+            color: $text-muted;
+        }
+    }
+
+    &-card {
+        background-color: $white-color;
+        border-radius: $border-radius;
+        box-shadow: $box-shadow-sm;
+        margin-bottom: $spacing-lg;
+
+        &-header {
+            padding: $spacing-md;
+            border-bottom: 1px solid $border-color;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            &-title {
+                font-size: $font-size-lg;
+                font-weight: $font-weight-bold;
+                color: $text-dark;
+                margin: 0;
+            }
+
+            &-actions {
+                display: flex;
+                gap: $spacing-sm;
+            }
+        }
+
+        &-body {
+            padding: $spacing-md;
+        }
+
+        &-footer {
+            padding: $spacing-md;
+            border-top: 1px solid $border-color;
+            display: flex;
+            justify-content: flex-end;
+            gap: $spacing-sm;
+        }
+    }
+
+    &-grid {
+        display: grid;
+        gap: $spacing-md;
+
+        @media (min-width: $breakpoint-md) {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        @media (min-width: $breakpoint-lg) {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+
+    &-list {
+        display: flex;
+        flex-direction: column;
+        gap: $spacing-md;
+    }
+
+    &-empty {
+        text-align: center;
+        padding: $spacing-xl;
+        color: $text-muted;
+    }
+} 

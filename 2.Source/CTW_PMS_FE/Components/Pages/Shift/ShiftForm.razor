@@ -1,0 +1,128 @@
+@page "/shifts/create"
+@page "/shifts/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Shift
+@using CTW_PMS_FE.Models.Plant
+@inject IShiftService ShiftService
+@inject IPlantService PlantService
+@inject ILogger<ShiftModel> Logger
+@inject IValidator<ShiftModel> ShiftValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật ca trực" : "Thêm mới ca trực") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật ca trực" : "Thêm mới ca trực")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Quản lý ca trực", "/shifts"),
+                new(Id.HasValue ? "Cập nhật ca trực" : "Thêm mới ca trực")
+            })" />
+
+@if (Shift == null)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+    </div>
+}
+else
+{
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0"><i class="ri-time-line align-middle me-1 text-muted"></i> Thông tin ca trực</h4>
+            </div>
+            <div class="card-body">
+                    <EditForm Model="@Shift" OnValidSubmit="HandleValidSubmit">
+                        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        {
+                            <Alert Color="Color.Danger">
+                                <span>@ErrorMessage</span>
+                            </Alert>
+                        }
+
+                        <div class="row">
+                            <div class="col-md-10 mx-auto">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Nhà máy <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select" @bind-Value="Shift.PlantId">
+                                            @foreach (var plant in Plants)
+                                            {
+                                                <option value="@plant.Id">@plant.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Shift.PlantId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã ca <span class="text-danger">*</span></label>
+                                        <InputText class="form-control text-uppercase"
+                                                   @bind-Value="Shift.Code"
+                                                   maxlength="20"
+                                                   placeholder="Nhập mã ca" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Shift.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên ca <span class="text-danger">*</span></label>
+                                        <InputText class="form-control" @bind-Value="Shift.Name" maxlength="100" placeholder="Nhập tên ca" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Shift.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Giờ bắt đầu <span class="text-danger">*</span></label>
+                                        <input type="time"
+                                               class="form-control"
+                                               lang="en-GB"
+                                               step="60"
+                                               @bind="Shift.StartTime"
+                                               @bind:format="HH:mm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Shift.StartTime))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Giờ kết thúc <span class="text-danger">*</span></label>
+                                        <input type="time"
+                                               class="form-control"
+                                               lang="en-GB"
+                                               step="60"
+                                               @bind="Shift.EndTime"
+                                               @bind:format="HH:mm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Shift.EndTime))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Mô tả</label>
+                                        <InputTextArea class="form-control" @bind-Value="Shift.Description" rows="3" maxlength="500" placeholder="Nhập mô tả" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox class="form-check-input" @bind-Value="Shift.IsActive" />
+                                            <label class="form-check-label">Hoạt động</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="/shifts" class="btn btn-secondary">
+                                <i class="bi bi-x-lg"></i> Hủy
+                            </a>
+                            <button type="button"
+                                    class="btn btn-success"
+                                    @onclick="ValidateAndSubmit">
+                                <i class="bi bi-save"></i> Lưu
+                            </button>
+                        </div>
+                    </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+}

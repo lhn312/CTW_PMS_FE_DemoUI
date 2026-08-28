@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CompressionEnabled>true</CompressionEnabled>
+    <AssemblyName>CTW_PMS_FE</AssemblyName>
+    <RootNamespace>CTW_PMS_FE</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Resources\Resource.cs" />
+    <Compile Remove="Services\AuthManager.cs" />
+    <Compile Remove="Services\AuthStateProvider.cs" />
+    <Compile Remove="Services\TokenProvider.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="compilerconfig.json" />
+    <Content Remove="Components\FluentValidationValidator.razor" />
+    <Content Remove="Locales\vi.json" />
+    <EmbeddedResource Include="Locales\vi.json" />
+    <None Include="compilerconfig.json" />
+    <None Update="wwwroot\**"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></None>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Blazored.FluentValidation" Version="2.2.0" />
+    <PackageReference Include="Blazored.SessionStorage" Version="2.4.0" />
+    <PackageReference Include="Blazored.LocalStorage" Version="4.5.0" />
+    <PackageReference Include="BootstrapBlazor" Version="10.7.2" />
+    <PackageReference Include="BootstrapBlazor.FontAwesome" Version="10.0.1" />
+    <PackageReference Include="BootstrapBlazor.Sortable" Version="10.0.2" />
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="DocX" Version="5.2.0" />
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Extensions.Http.Polly" Version="10.0.9" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Refit" Version="11.2.0" />
+    <PackageReference Include="Refit.HttpClientFactory" Version="11.2.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.1" />
+    <PackageReference Include="Wangkanai.Detection" Version="8.20.0" />
+  </ItemGroup>
+</Project>

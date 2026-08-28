@@ -1,0 +1,311 @@
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.OperationLog
+@using CTW_PMS_FE.Models.ShiftAssignment
+
+@{
+    var orderedShifts = Shifts.OrderBy(s => s.StartTime).ToList();
+    var totalCols = 3 + AllInShiftFields.Count;
+}
+
+<div class="card shadow-none mb-3 operation-log-day-table">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle mb-0 record-time-grid">
+                <thead>
+                    <tr>
+                        <th rowspan="2" class="operation-log-header p-1 action-cell"></th>
+                        <th rowspan="2" class="text-center align-middle operation-log-header p-1 time-cell">Giờ</th>
+                        @foreach (var group in GroupedFields)
+                        {
+                            @if (group.IsUngrouped)
+                            {
+                                @foreach (var item in group.Items)
+                                {
+                                    <th rowspan="2" class="text-center align-middle operation-log-header indicator-header">
+                                        <div class="indicator-name">@item.FieldName</div>
+                                        <small class="text-white-50 d-block indicator-unit">@(string.IsNullOrWhiteSpace(item.Unit) ? "—" : item.Unit)</small>
+                                    </th>
+                                }
+                            }
+                            else
+                            {
+                                <th colspan="@group.Items.Count" class="text-center operation-log-header group-header">
+                                    <span class="group-name">@group.GroupName</span>
+                                </th>
+                            }
+                        }
+                        <th rowspan="2" class="text-center align-middle operation-log-header shift-info-cell">Thông tin ca</th>
+                    </tr>
+                    <tr>
+                        @foreach (var item in GroupedFields.Where(g => !g.IsUngrouped).SelectMany(g => g.Items))
+                        {
+                            <th class="text-center align-middle operation-log-header indicator-header">
+                                <div class="indicator-name">@item.FieldName</div>
+                                <small class="text-white-50 d-block indicator-unit">@(string.IsNullOrWhiteSpace(item.Unit) ? "—" : item.Unit)</small>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var shift in orderedShifts)
+                    {
+                        var locked = shift.Status == OperationLogShiftStatus.Closed;
+                        var shiftValues = shift.Values.Where(v => ActiveInShiftFieldIds.Contains(v.FieldId)).ToList();
+                        var recordTimes = shiftValues
+                            .Where(v => v.RecordTime.HasValue)
+                            .Select(v => v.RecordTime!.Value)
+                            .Distinct()
+                            .OrderBy(x => x)
+                            .ToList();
+
+                        @if (recordTimes.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="@totalCols" class="text-center text-muted py-3">Chưa có mốc giờ cho ca này.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var (rt, idx) in recordTimes.Select((r, i) => (r, i)))
+                            {
+                                <tr>
+                                    <td class="text-center action-cell">
+                                        @if (locked)
+                                        {
+                                            <span class="badge bg-success-subtle text-success" title="Đã hoàn thành">
+                                                <i class="ri-check-line"></i>
+                                            </span>
+                                        }
+                                        else if (OnUpdate.HasDelegate)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary p-1 lh-1"
+                                                    type="button"
+                                                    title="@($"Nhập chỉ số mốc {rt:HH:mm}")"
+                                                    @onclick="() => OnUpdate.InvokeAsync((shift, rt))">
+                                                <i class="ri-edit-2-line"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                    <td class="text-center time-cell">
+                                        <span class="fw-medium text-nowrap">@rt.ToString("HH")</span>
+                                    </td>
+                                    @foreach (var field in DisplayFields)
+                                    {
+                                        var cell = shiftValues.FirstOrDefault(v => v.FieldId == field.FieldId && v.RecordTime == rt);
+                                        <td class="text-center indicator-cell">
+                                            @if (cell is null || string.IsNullOrWhiteSpace(cell.Value))
+                                            {
+                                                <span class="text-muted">—</span>
+                                            }
+                                            else
+                                            {
+                                                <div>@FormatValue(cell.Value, field.DecimalPlaces ?? 2, field.DataType)</div>
+                                            }
+                                        </td>
+                                    }
+                                    @if (idx == 0)
+                                    {
+                                        ShiftAssignmentModel? assignment = Assignments is not null && Assignments.TryGetValue(shift.ShiftId, out var a) ? a : null;
+                                        <td rowspan="@recordTimes.Count" class="align-top p-2 shift-info-cell">
+                                            <div class="d-flex flex-column gap-2">
+                                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                    <span class="badge @StatusBadgeClass(shift.Status)">
+                                                        <i class="@StatusIcon(shift.Status) me-1"></i>@StatusLabel(shift.Status)
+                                                    </span>
+                                                    <span class="fw-medium">@(shift.ShiftCode ?? $"Ca{shift.ShiftId}")</span>
+                                                    <small class="text-muted">
+                                                        <i class="ri-time-line me-1"></i>@shift.StartTime.ToString("HH:mm") → @shift.EndTime.ToString("HH:mm")
+                                                    </small>
+                                                </div>
+                                                <div>
+                                                    <div class="text-uppercase text-muted small fw-semibold mb-1">Trưởng ca / Nhân viên</div>
+                                                    @if (assignment is null || !(assignment.Clusters?.Any() ?? false))
+                                                    {
+                                                        <div class="text-muted small fst-italic">Chưa phân công.</div>
+                                                    }
+                                                    else
+                                                    {
+                                                        @foreach (var c in assignment.Clusters)
+                                                        {
+                                                            <div class="small mb-1">
+                                                                <div class="fw-medium"><i class="ri-stack-line me-1 text-primary"></i>@c.ClusterName</div>
+                                                                @if (!string.IsNullOrWhiteSpace(c.LeaderName))
+                                                                {
+                                                                    <span class="text-warning"><i class="ri-user-star-line me-1"></i>TC: </span><span class="fw-medium">@c.LeaderName</span>
+                                                                }
+                                                                @if (c.Members?.Any() == true)
+                                                                {
+                                                                    <div class="text-muted">@string.Join(", ", c.Members.Select(m => m.FullName))</div>
+                                                                }
+                                                            </div>
+                                                        }
+                                                    }
+                                                </div>
+                                                <div>
+                                                    <div class="text-uppercase text-muted small fw-semibold mb-1">Bàn giao ca</div>
+                                                    <div class="small @(string.IsNullOrWhiteSpace(shift.HandoverContent) ? "fst-italic text-muted" : "")">
+                                                        @(string.IsNullOrWhiteSpace(shift.HandoverContent) ? "—" : shift.HandoverContent)
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-uppercase text-muted small fw-semibold mb-1">Diễn biến trong ca</div>
+                                                    <div class="small @(string.IsNullOrWhiteSpace(shift.ShiftEvent) ? "fst-italic text-muted" : "")">
+                                                        @(string.IsNullOrWhiteSpace(shift.ShiftEvent) ? "Chưa nhập." : shift.ShiftEvent)
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-uppercase text-muted small fw-semibold mb-1">Chốt ca</div>
+                                                    @if (shift.Status == OperationLogShiftStatus.Closed || shift.Status == OperationLogShiftStatus.Reopened)
+                                                    {
+                                                        <div class="small">
+                                                            <div><i class="ri-user-line me-1 text-muted"></i>@(string.IsNullOrWhiteSpace(shift.ClosedByName) ? "—" : shift.ClosedByName) ký duyệt</div>
+                                                            <div class="text-muted"><i class="ri-calendar-line me-1"></i>@(shift.ClosedAt?.ToString("dd/MM HH:mm") ?? "—")</div>
+                                                        </div>
+                                                    }
+                                                    else if (OnClose.HasDelegate)
+                                                    {
+                                                        <button class="btn btn-sm btn-success w-100" type="button"
+                                                                @onclick="() => OnClose.InvokeAsync(shift)">
+                                                            <i class="ri-lock-line me-1"></i>Chốt ca
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="small text-muted">Chưa ký duyệt</div>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+
+                        var endShiftValues = shift.Values.Where(v => v.FieldScope == FieldScope.EndShift && ActiveEndShiftFieldIds.Contains(v.FieldId)).ToList();
+                        @if (endShiftValues.Any())
+                        {
+                            <tr>
+                                <td colspan="@totalCols" class="bg-light-subtle">
+                                    <div class="d-flex align-items-center gap-2 py-2 px-2">
+                                        <i class="ri-list-check-2 text-muted"></i>
+                                        <strong class="small">Chỉ số cuối ca — @(shift.ShiftName ?? $"Ca{shift.ShiftId}")</strong>
+                                        @if (OnEndShift.HasDelegate && !locked)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary ms-auto" type="button"
+                                                    @onclick="() => OnEndShift.InvokeAsync(shift)">
+                                                <i class="ri-edit-2-line me-1"></i>Cập nhật
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="@totalCols" class="p-2">
+                                    <EndShiftGrid Values="@endShiftValues"
+                                                  FormFields="@FormFields"
+                                                  Locked="locked" />
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OperationLogShiftModel> Shifts { get; set; } = Array.Empty<OperationLogShiftModel>();
+    [Parameter, EditorRequired] public IReadOnlyList<FormFieldModel> FormFields { get; set; } = Array.Empty<FormFieldModel>();
+    [Parameter] public IReadOnlyDictionary<int, ShiftAssignmentModel?>? Assignments { get; set; }
+
+    [Parameter] public EventCallback<OperationLogShiftModel> OnEndShift { get; set; }
+    [Parameter] public EventCallback<OperationLogShiftModel> OnClose { get; set; }
+    [Parameter] public EventCallback<(OperationLogShiftModel Shift, DateTime RecordTime)> OnUpdate { get; set; }
+    [Parameter] public EventCallback<(int FieldId, int ShiftId, DateTime RecordTime)> OnFieldHistory { get; set; }
+
+    private HashSet<int> ActiveInShiftFieldIds =>
+        FormFields.Where(f => f.FieldScope == FieldScope.InShift).Select(f => f.FieldId).ToHashSet();
+
+    private HashSet<int> ActiveEndShiftFieldIds =>
+        FormFields.Where(f => f.FieldScope == FieldScope.EndShift).Select(f => f.FieldId).ToHashSet();
+
+    private List<OperationLogValueModel> AllInShiftFields
+    {
+        get
+        {
+            var values = Shifts
+                .SelectMany(s => s.Values)
+                .Where(v => v.FieldScope == FieldScope.InShift && ActiveInShiftFieldIds.Contains(v.FieldId))
+                .ToList();
+            var firstValueByFieldId = values
+                .GroupBy(v => v.FieldId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            return FormFields
+                .Where(f => f.FieldScope == FieldScope.InShift)
+                .OrderBy(f => f.DisplayOrder)
+                .Select(f => firstValueByFieldId.GetValueOrDefault(f.FieldId))
+                .Where(v => v is not null)
+                .Cast<OperationLogValueModel>()
+                .ToList();
+        }
+    }
+
+    private IEnumerable<GroupedField> GroupedFields =>
+        AllInShiftFields
+            .GroupBy(v => string.IsNullOrWhiteSpace(v.FieldGroupName) ? null : v.FieldGroupName)
+            .OrderBy(g => g.Min(v => GetDisplayOrder(v.FieldId)))
+            .Select(g => new GroupedField
+            {
+                GroupName = g.Key ?? string.Empty,
+                IsUngrouped = g.Key is null,
+                Items = g.OrderBy(v => GetDisplayOrder(v.FieldId)).ToList(),
+            });
+
+    private IEnumerable<OperationLogValueModel> DisplayFields =>
+        GroupedFields.SelectMany(g => g.Items);
+
+    private int GetDisplayOrder(int fieldId) =>
+        FormFields.FirstOrDefault(f => f.FieldId == fieldId)?.DisplayOrder ?? int.MaxValue;
+
+    private static string StatusLabel(OperationLogShiftStatus s) => s switch
+    {
+        OperationLogShiftStatus.Closed => "ĐÃ CHỐT",
+        OperationLogShiftStatus.Reopened => "ĐÃ MỞ LẠI",
+        _ => "ĐANG NHẬP",
+    };
+    private static string StatusIcon(OperationLogShiftStatus s) => s switch
+    {
+        OperationLogShiftStatus.Closed => "ri-lock-line",
+        OperationLogShiftStatus.Reopened => "ri-lock-unlock-line",
+        _ => "ri-edit-2-line",
+    };
+    private static string StatusBadgeClass(OperationLogShiftStatus s) => s switch
+    {
+        OperationLogShiftStatus.Closed => "bg-success-subtle text-success",
+        OperationLogShiftStatus.Reopened => "bg-warning-subtle text-warning",
+        _ => "bg-warning-subtle text-warning",
+    };
+
+    private static string FormatValue(string raw, int decimals, FieldDataType type) => type switch
+    {
+        FieldDataType.Boolean => raw switch
+        {
+            "1" or "true" or "True" => "✓",
+            "0" or "false" or "False" => "☐",
+            _ => raw,
+        },
+        _ => decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d)
+            ? d.ToString($"F{decimals}")
+            : raw,
+    };
+
+    private class GroupedField
+    {
+        public string GroupName { get; set; } = string.Empty;
+        public bool IsUngrouped { get; set; }
+        public List<OperationLogValueModel> Items { get; set; } = new();
+    }
+}

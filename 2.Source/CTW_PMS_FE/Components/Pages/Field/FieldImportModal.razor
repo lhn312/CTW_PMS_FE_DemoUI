@@ -1,0 +1,282 @@
+@using BootstrapBlazor.Components
+@using CTW_PMS_FE.Models.Field
+@using CTW_PMS_FE.Services.Import
+@inject IFieldImportService ImportService
+@inject IJSRuntime JSRuntime
+@inject ToastService ToastService
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public EventCallback<bool> ShowChanged { get; set; }
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private Modal? _modal;
+    private const long MaxFileSize = 10L * 1024 * 1024;
+
+    private FieldImportResult? _preview;
+    private bool _busy;
+    private string _fileName = string.Empty;
+    private long _fileSize;
+    private Guid _inputId = Guid.NewGuid();
+
+    public async Task OpenAsync()
+    {
+        Reset();
+        if (_modal is not null)
+            await _modal.Show();
+        if (ShowChanged.HasDelegate)
+            await ShowChanged.InvokeAsync(true);
+    }
+
+    private async Task OnModalClose()
+    {
+        Reset();
+        if (ShowChanged.HasDelegate) await ShowChanged.InvokeAsync(false);
+    }
+
+    private void Reset()
+    {
+        _preview = null;
+        _fileName = string.Empty;
+        _fileSize = 0;
+        _inputId = Guid.NewGuid();
+    }
+
+    private async Task DownloadTemplate()
+    {
+        try
+        {
+            var bytes = ImportService.BuildTemplate();
+            var base64 = Convert.ToBase64String(bytes);
+            await JSRuntime.InvokeVoidAsync("downloadFromBytes", "Field_Import_Template.xlsx", base64);
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error("Không thể tạo file mẫu: " + ex.Message);
+        }
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        try
+        {
+            var file = e.File;
+            if (file.Size > MaxFileSize)
+            {
+                await ToastService.Error($"File vượt quá {MaxFileSize / (1024 * 1024)} MB.");
+                Reset();
+                return;
+            }
+
+            _fileName = file.Name;
+            _fileSize = file.Size;
+
+            await using var stream = file.OpenReadStream(MaxFileSize);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            ms.Position = 0;
+
+            _preview = await ImportService.ParseAsync(ms);
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error("Không thể đọc file: " + ex.Message);
+            _preview = null;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmImportAsync()
+    {
+        if (_preview is null || _preview.HasErrors) return;
+
+        _busy = true;
+        try
+        {
+            _preview = await ImportService.ImportAsync(_preview);
+            if (!_preview.HasErrors)
+            {
+                await ToastService.Success($"Import thành công {_preview.SuccessCount} chỉ số.");
+                await OnImported.InvokeAsync();
+                await CloseModalAsync();
+            }
+            else
+            {
+                await ToastService.Warning($"Có {_preview.ErrorCount} dòng lỗi. Vui lòng kiểm tra lại.");
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CloseModalAsync()
+    {
+        Reset();
+        if (_modal is not null) await _modal.Close();
+        if (ShowChanged.HasDelegate) await ShowChanged.InvokeAsync(false);
+    }
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.0} KB",
+        _ => $"{bytes / (1024.0 * 1024):0.0} MB"
+    };
+
+    private static string GetDataTypeLabel(string? raw) => raw switch
+    {
+        null or "" => "—",
+        "Số" or "Number" => "Số",
+        "Văn bản" or "Text" => "Văn bản",
+        "Có/Không" or "Boolean" => "Có/Không",
+        "Ngày" or "Date" => "Ngày",
+        "Ngày giờ" or "DateTime" => "Ngày giờ",
+        "Giờ" or "Time" => "Giờ",
+        _ => raw
+    };
+
+    private static string GetScopeLabel(string? raw) => raw switch
+    {
+        "Trong ca" or "InShift" => "Trong ca",
+        "Cuối ca" or "EndShift" => "Cuối ca",
+        _ => raw ?? "—"
+    };
+
+    private static string GetStatusLabel(bool? raw) =>
+        raw == true ? "Đang sử dụng" : "Ngừng sử dụng";
+}
+
+<Modal @ref="_modal" OnCloseAsync="OnModalClose">
+    <ModalDialog Title="Import Excel chỉ số" IsCentered="true" Size="Size.Large" ShowFooter="false">
+    <BodyTemplate>
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="text-muted small">
+                Tải file mẫu, điền dữ liệu rồi chọn file để import. Hỗ trợ .xlsx, .xls (tối đa 10 MB).
+            </div>
+            <button class="btn btn-outline-success btn-sm" type="button" @onclick="DownloadTemplate" disabled="@_busy">
+                <i class="ri-download-2-line align-middle me-1"></i> Tải file mẫu
+            </button>
+        </div>
+
+        <div class="border border-2 border-dashed rounded p-4 text-center bg-light-subtle">
+            <i class="ri-file-excel-2-line fs-1 text-success"></i>
+            <div class="fw-semibold mt-2">Chọn hoặc kéo thả file Excel</div>
+            <small class="text-muted d-block mb-2">.xlsx, .xls — tối đa 10 MB</small>
+            <InputFile @key="_inputId" OnChange="OnFileSelected" accept=".xlsx,.xls" class="form-control w-auto mx-auto" />
+            @if (!string.IsNullOrEmpty(_fileName))
+            {
+                <div class="small text-muted mt-2">
+                    <i class="ri-attachment-line me-1"></i>
+                    <span class="fw-medium">@_fileName</span> (@FormatSize(_fileSize))
+                </div>
+            }
+            @if (_busy)
+            {
+                <div class="small text-muted mt-2"><span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...</div>
+            }
+        </div>
+
+        @if (_preview is not null && !string.IsNullOrWhiteSpace(_preview.FileError))
+        {
+            <div class="alert alert-danger mt-3 mb-0">
+                <i class="ri-error-warning-line me-1"></i> @_preview.FileError
+            </div>
+        }
+
+        @if (_preview is not null && _preview.Rows.Count > 0)
+        {
+            <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
+                <div class="fw-semibold">
+                    <i class="ri-list-check-2 me-1"></i> Preview dữ liệu
+                </div>
+                <div>
+                    <span class="badge bg-success-subtle text-success me-1">
+                        Hợp lệ: @_preview.SuccessCount
+                    </span>
+                    @if (_preview.ErrorCount > 0)
+                    {
+                        <span class="badge bg-danger-subtle text-danger">
+                            Lỗi: @_preview.ErrorCount
+                        </span>
+                    }
+                </div>
+            </div>
+
+            <div class="table-responsive border rounded" style="max-height: 320px;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light position-sticky top-0" style="z-index:1;">
+                        <tr>
+                            <th class="text-center" style="width:60px">Dòng</th>
+                            <th>Mã</th>
+                            <th>Tên</th>
+                            <th>Nhóm</th>
+                            <th>Kiểu DL</th>
+                            <th>Phạm vi</th>
+                            <th>SCADA Tag</th>
+                            <th>Trạng thái</th>
+                            <th>Lỗi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _preview.Rows)
+                        {
+                            <tr class="@(!row.IsValid ? "table-danger" : null)">
+                                <td class="text-center">@row.RowNumber</td>
+                                <td class="fw-medium">@(row.Code ?? "—")</td>
+                                <td>@(row.Name ?? "—")</td>
+                                <td>@(row.FieldGroupCodeOrName ?? "—")</td>
+                                <td>@GetDataTypeLabel(row.DataTypeRaw)</td>
+                                <td>@GetScopeLabel(row.FieldScopeRaw)</td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(row.ScadaTagKey))
+                                    {
+                                        <code class="small">@row.ScadaTagKey</code>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>@GetStatusLabel(row.IsActiveRaw)</td>
+                                <td>
+                                    @if (row.Errors.Count == 0)
+                                    {
+                                        <span class="badge bg-success-subtle text-success">OK</span>
+                                    }
+                                    else
+                                    {
+                                        <ul class="mb-0 ps-3 small text-danger">
+                                            @foreach (var err in row.Errors)
+                                            {
+                                                <li>@err</li>
+                                            }
+                                        </ul>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top">
+            <button type="button" class="btn btn-light" @onclick="CloseModalAsync" disabled="@_busy">
+                <i class="bi bi-x-circle me-1"></i> Hủy
+            </button>
+            <button type="button" class="btn btn-primary"
+                    @onclick="ConfirmImportAsync"
+                    disabled="@(_busy || _preview is null || _preview.Rows.Count == 0 || _preview.HasErrors)">
+                <i class="ri-upload-2-line me-1"></i>
+                Import
+            </button>
+        </div>
+    </BodyTemplate>
+    </ModalDialog>
+</Modal>

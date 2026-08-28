@@ -1,0 +1,64 @@
+@import '../variables';
+
+.page {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 250px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: $zindex-fixed;
+    overflow-y: auto;
+    transition: width 0.3s ease-in-out;
+
+    &.collapse {
+        width: 0;
+        overflow: hidden;
+    }
+}
+
+main {
+    flex: 1;
+    margin-left: 250px;
+    padding-top: $spacing-lg;
+    transition: margin-left 0.3s ease-in-out;
+
+    &.sidebar-collapsed {
+        margin-left: 0;
+    }
+}
+
+.top-row {
+    position: sticky;
+    top: 0;
+    z-index: $zindex-sticky;
+    padding: $spacing-md;
+    box-shadow: $box-shadow-sm;
+}
+
+.content {
+    padding-top: $spacing-lg;
+}
+
+@media (max-width: $breakpoint-md) {
+    .sidebar {
+        width: 100%;
+        position: relative;
+        height: auto;
+        margin-bottom: $spacing-md;
+
+        &.collapse {
+            display: none;
+        }
+    }
+
+    main {
+        margin-left: 0;
+    }
+} 

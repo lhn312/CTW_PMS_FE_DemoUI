@@ -1,0 +1,49 @@
+@using FluentValidation
+@using System.Net.Http
+
+@if (Errors.Any())
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <ul class="mb-0">
+            @foreach (var error in Errors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+        <button type="button" class="btn-close" @onclick="ClearErrors" aria-label="Close"></button>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public List<string> Errors { get; set; } = new();
+
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    private async Task ClearErrors()
+    {
+        Errors.Clear();
+        await OnClear.InvokeAsync();
+    }
+
+    public void AddError(string message)
+    {
+        if (!Errors.Contains(message))
+        {
+            Errors.Add(message);
+            StateHasChanged();
+        }
+    }
+
+
+    public void AddHttpError(HttpRequestException ex)
+    {
+        AddError($"API Error: {ex.Message}");
+    }
+
+    public void AddException(Exception ex)
+    {
+        AddError($"An unexpected error occurred: {ex.Message}");
+    }
+} 

@@ -1,0 +1,121 @@
+@page "/operation-log/{FormTemplateId:int}/history/{DateString}/field/{FieldId:int}/{ShiftId:int}/{RecordTimeString}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.OperationLog
+@inject IFormTemplateService FormTemplateService
+@inject IOperationLogService OperationLogService
+@inject NavigationManager Navigation
+
+<PageTitle>Lịch sử chỉ số - FMS</PageTitle>
+
+<PageHeader Title="@($"Lịch sử chỉ số — {FieldName}")">
+    <ActionButtons>
+        <button class="btn btn-outline-primary" type="button" @onclick="OnBackToForm">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại form
+        </button>
+
+    </ActionButtons>
+</PageHeader>
+
+@if (IsLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="text-muted mt-3">Đang tải lịch sử...</p>
+    </div>
+}
+else if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="alert alert-danger">@ErrorMessage</div>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+            <span class="badge bg-primary-subtle text-primary">@TemplateName</span>
+            <span class="badge bg-light text-dark">@LogDate.ToString("dd/MM/yyyy")</span>
+            <span class="badge bg-light text-dark">@ShiftCode</span>
+            <span class="badge bg-secondary-subtle text-secondary"><i class="ri-time-line me-1"></i>@RecordTime.ToString("HH:mm")</span>
+            <strong class="ms-2">@FieldName</strong>
+            @* <small class="text-muted">@FieldCode</small> *@
+            @* @if (IsScada)
+            {
+                <span class="badge bg-info-subtle text-info">SCADA</span>
+            }
+            @if (IsEdited)
+            {
+                <span class="badge bg-warning-subtle text-warning">đã sửa</span>
+            } *@
+            @* @if (!string.IsNullOrWhiteSpace(EditReason))
+            {
+                <small class="text-muted fst-italic ms-2">"@EditReason"</small>
+            } *@
+        </div>
+    </div>
+
+    @if (Events is null)
+    {
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary"></div>
+        </div>
+    }
+    else if (!Events.Any())
+    {
+        <div class="card">
+            <div class="card-body text-center text-muted py-5">
+                <i class="ri-history-line fs-1"></i>
+                <p class="mt-2 mb-0">Chưa có sự kiện nào cho chỉ số này.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    @foreach (var e in Events)
+                    {
+                        <li class="d-flex gap-3 border-bottom py-2">
+                            <div class="text-muted small text-nowrap" style="min-width: 130px;">
+                                <i class="ri-time-line me-1"></i>@e.At.ToString("HH:mm:ss dd/MM")
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="badge @GetEventBadgeClass(e)">@GetEventLabel(e)</span>
+                                    @if (e.RecordTime.HasValue)
+                                    {
+                                        <small class="text-muted">@e.RecordTime.Value.ToString("HH:mm")</small>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(e.OldValue) || !string.IsNullOrWhiteSpace(e.NewValue))
+                                {
+                                    <div class="small mt-1">
+                                        @if (!string.IsNullOrWhiteSpace(e.OldValue))
+                                        {
+                                            <span class="text-muted">Cũ: @e.OldValue</span>
+                                            <i class="ri-arrow-right-line mx-1"></i>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(e.NewValue))
+                                        {
+                                            <span class="fw-medium">Mới: @e.NewValue</span>
+                                        }
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(e.Reason))
+                                {
+                                    <div class="small text-muted mt-1">
+                                        <i class="ri-message-2-line me-1"></i>@e.Reason
+                                    </div>
+                                }
+                                <div class="small text-muted">
+                                    <i class="ri-user-line me-1"></i>@e.Actor
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+}

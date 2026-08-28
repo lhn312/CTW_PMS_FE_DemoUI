@@ -1,0 +1,238 @@
+﻿@using System.Text.RegularExpressions
+@using CTW_PMS_FE.Resources
+
+<div class="form-group">
+        <label for="@Id" class="form-label">@Label</label>
+    <div class="position-relative">
+        <InputText type="@GetInputType()"
+                   class="@(IsValid ? CssClass : $"{CssClass} is-invalid")"
+                   id="@Id"
+                   placeholder="@Placeholder"
+                   @bind-Value="@Value"
+                   @onchange="OnValueChanged"
+                   @oninput="OnInput"
+                   @onfocus="OnFocus"
+                   @onblur="OnBlur"
+                   readonly="@IsReadOnly"
+                   autocomplete="off"
+                   @attributes="AdditionalAttributes" />
+        
+        @if (ShowClearButton && !string.IsNullOrEmpty(Value) && !IsReadOnly)
+        {
+            <button class="btn btn-clear" type="button" @onclick="ClearValue" title="@Resources.Common.Clear">
+                <i class="bi bi-x"></i>
+            </button>
+        }
+
+        @if (showSuggestions && filteredSuggestions.Any())
+        {
+            <div class="suggestion-dropdown" @onclick:stopPropagation="true">
+                @foreach (var suggestion in filteredSuggestions.Take(10))
+                {
+                    <div class="suggestion-item" @onclick="() => SelectSuggestion(suggestion)">
+                        @suggestion
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    @if (!IsValid)
+    {
+        <div class="invalid-feedback">@ValidationMessage</div>
+    }
+</div>
+
+<style>
+    .btn-clear {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        border: none;
+        background: transparent;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        color: #6c757d;
+        z-index: 5;
+    }
+
+        .btn-clear:hover {
+            color: #000;
+        }
+
+    .suggestion-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        border: 1px solid #ced4da;
+        border-top: none;
+        border-radius: 0 0 0.25rem 0.25rem;
+        max-height: 200px;
+        overflow-y: auto;
+        z-index: 1000;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-top: -1px;
+    }
+
+    .suggestion-item {
+        padding: 8px 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #e9ecef;
+        transition: background-color 0.2s;
+    }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .suggestion-item:active {
+            background-color: #e9ecef;
+        }
+</style>
+
+@code {
+    [Parameter] public string Id { get; set; } = Guid.NewGuid().ToString();
+    [Parameter] public string Label { get; set; }
+    [Parameter] public string Placeholder { get; set; }
+    [Parameter] public string Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string CssClass { get; set; }
+    [Parameter] public bool ShowClearButton { get; set; } = false;
+    [Parameter] public bool IsReadOnly { get; set; } = false;
+    [Parameter] public InputType Type { get; set; } = InputType.Text;
+    [Parameter] public List<string> Suggestions { get; set; } = new();
+    [Parameter] public Dictionary<string, object> AdditionalAttributes { get; set; } = new();
+
+    private bool IsValid { get; set; } = true;
+    private string ValidationMessage { get; set; } = "";
+    private bool showSuggestions = false;
+    private List<string> filteredSuggestions = new();
+
+    private string GetInputType()
+    {
+        return Type switch
+        {
+            InputType.Number => "number",
+            InputType.Phone => "tel",
+            InputType.Email => "email",
+            _ => "text"
+        };
+    }
+
+    private async Task OnValueChanged(ChangeEventArgs e)
+    {
+        var newValue = e.Value?.ToString() ?? "";
+        await ValidateAndUpdateValue(newValue);
+        showSuggestions = false;
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        var newValue = e.Value?.ToString() ?? "";
+        await ValidateAndUpdateValue(newValue);
+        FilterSuggestions(newValue);
+    }
+
+    private void OnFocus()
+    {
+        if (Suggestions != null && Suggestions.Any() && !IsReadOnly)
+        {
+            FilterSuggestions(Value ?? "");
+            showSuggestions = true;
+        }
+    }
+
+    private async Task OnBlur(FocusEventArgs e)
+    {
+        await Task.Delay(200);
+        showSuggestions = false;
+        await ValidateAndUpdateValue(Value);
+    }
+
+    private async Task ClearValue()
+    {
+        await ValidateAndUpdateValue("");
+        showSuggestions = false;
+    }
+
+    private async Task SelectSuggestion(string suggestion)
+    {
+        await ValidateAndUpdateValue(suggestion);
+        showSuggestions = false;
+    }
+
+    private void FilterSuggestions(string searchText)
+    {
+        if (Suggestions == null || !Suggestions.Any())
+        {
+            filteredSuggestions = new();
+            showSuggestions = false;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            filteredSuggestions = Suggestions.ToList();
+        }
+        else
+        {
+            filteredSuggestions = Suggestions
+                .Where(s => s.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        showSuggestions = filteredSuggestions.Any() && !IsReadOnly;
+    }
+
+    private async Task ValidateAndUpdateValue(string newValue)
+    {
+        var isValid = true;
+        var message = "";
+
+        switch (Type)
+        {
+            case InputType.Number:
+                if (!string.IsNullOrEmpty(newValue))
+                {
+                    newValue = Regex.Replace(newValue, @"[^\d.-]", "");
+                }
+                isValid = string.IsNullOrEmpty(newValue) || Regex.IsMatch(newValue, @"^-?\d*\.?\d*$");
+                message = Resources.Common.PleaseEnterNumber;
+                break;
+
+            case InputType.Phone:
+                isValid = string.IsNullOrEmpty(newValue) || Regex.IsMatch(newValue, @"([\+84|84|0]+(3|5|7|8|9|1[2|6|8|9]))+([0-9]{8})\b");
+                message = Resources.Common.PleaseEnterValidPhone;
+                break;
+
+            case InputType.Email:
+                isValid = string.IsNullOrEmpty(newValue) || Regex.IsMatch(newValue, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+                message = Resources.Common.PleaseEnterValidEmail;
+                break;
+        }
+
+        IsValid = isValid;
+        ValidationMessage = message;
+
+        if (Value != newValue)
+        {
+            Value = newValue;
+            await ValueChanged.InvokeAsync(Value);
+        }
+    }
+
+    public enum InputType
+    {
+        Text,
+        Number,
+        Phone,
+        Email
+    }
+}

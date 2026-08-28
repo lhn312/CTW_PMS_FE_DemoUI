@@ -1,0 +1,274 @@
+@page "/Menus"
+@using CTW_PMS_FE.Components.Components
+@using CTW_PMS_FE.Helper
+@using CTW_PMS_FE.Resources
+@inherits BasePageComponent
+@inject IMenuService MenuService
+@inject IValidator<MenuModel> MenuValidator
+@inject ILogger<MenuModel> Logger
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@inject LoadingService LoadingService
+@inject ToastService ToastService
+
+@code {
+    private List<MenuModel>? AllMenus;
+    private List<MenuModel>? ParentMenus;
+
+    private bool CheckIsRole(string role) => UserRoles.Contains(role);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await LoadData();
+    }
+
+    protected override async Task LoadData()
+    {
+        try
+        {
+            if (!CheckIsRole("Administrators"))
+            {
+                await ToastService.Error(Resources.Auth.NoPermission);
+                NavigationManager.NavigateTo("/");
+                return;
+            }
+
+            LoadingService.IsLoading = true;
+            var response = await MenuService.GetAllAsync();
+            AllMenus = response ?? new List<MenuModel>();
+
+            var allParents = MenuTreeHelper.GetParents(AllMenus).ToList();
+            TotalItems = allParents.Count;
+            ParentMenus = allParents
+                .Skip((CurrentPage - 1) * PageSize)
+                .Take(PageSize)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi tải danh sách menu");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private async Task DeleteMenu(int id)
+    {
+        try
+        {
+            if (!await JSRuntime.InvokeAsync<bool>("confirm", Resources.MenuItemResource.DeleteConfirm))
+                return;
+
+            LoadingService.IsLoading = true;
+            var res = await MenuService.DeleteAsync(id);
+            if (res == null || !res.IsSucceeded)
+            {
+                await ToastService.Error(res?.Message ?? Resources.MenuItemResource.Error);
+                return;
+            }
+
+            await ToastService.Success(Resources.MenuItemResource.DeleteSuccess);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi xóa menu id={Id}", id);
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private IEnumerable<MenuModel> GetChildren(int parentId)
+        => MenuTreeHelper.GetChildren(AllMenus, parentId);
+
+    private string GetParentName(int? parentId)
+        => MenuTreeHelper.GetParentName(AllMenus, parentId);
+
+    protected override async Task ClearFilters()
+    {
+        await base.ClearFilters();
+        await LoadData();
+    }
+}
+
+<PageHeader Title="@Resources.MenuItemResource.Title">
+    <ActionButtons>
+        <button class="btn btn-primary" @onclick='() => NavigationManager.NavigateTo("/Menus/create")'>
+            <i class="bi bi-plus-circle"></i> @Resources.Common.Create
+        </button>
+    </ActionButtons>
+</PageHeader>
+
+<div class="row">
+    <div class="col-12">
+        @if (AllMenus == null)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">@Resources.Common.Loading</span>
+                </div>
+            </div>
+        }
+        else if (ParentMenus == null || !ParentMenus.Any())
+        {
+            <div class="text-center py-5">
+                <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+                <h3 class="mt-3 text-danger">@Resources.Common.NoData</h3>
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                    <h4 class="mb-0">
+                        <i class="ri-file-list-3-line align-middle me-1 text-muted"></i>
+                        @Resources.Common.MenuList
+                    </h4>
+                    <small class="text-muted">Phân hệ: FMS</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:50px">STT</th>
+                                    <th>@Resources.MenuItemResource.Name</th>
+                                    <th>@Resources.MenuItemResource.Text</th>
+                                    <th class="text-center" style="width:70px">@Resources.MenuItemResource.Index</th>
+                                    <th>@Resources.MenuItemResource.Url</th>
+                                    <th class="text-center" style="width:80px">@Resources.MenuItemResource.Icon</th>
+                                    <th>@Resources.MenuItemResource.ParentMenu</th>
+                                    <th class="text-center" style="width:90px">@Resources.Common.Active</th>
+                                    <th class="text-center" style="width:100px">@Resources.MenuItemResource.Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{
+                                    var parentIndex = 0;
+                                }
+                                @foreach (var parent in ParentMenus)
+                                {
+                                    var rowIndex = (CurrentPage - 1) * PageSize + parentIndex + 1;
+                                    parentIndex++;
+                                    var children = GetChildren(parent.Id).ToList();
+
+                                    <tr class="table-light fw-medium">
+                                        <td class="text-center">@rowIndex</td>
+                                        <td>
+                                            <strong>@parent.Name</strong>
+                                            @if (children.Any())
+                                            {
+                                                <span class="badge bg-info ms-2">@children.Count</span>
+                                            }
+                                        </td>
+                                        <td>@parent.Text</td>
+                                        <td class="text-center"><strong>@parent.Index</strong></td>
+                                        <td>
+                                            @if (!string.IsNullOrWhiteSpace(parent.Url))
+                                            {
+                                                <a href="@parent.Url" class="text-truncate d-inline-block" style="max-width:200px" title="@parent.Url">@parent.Url</a>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            @if (!string.IsNullOrWhiteSpace(parent.Icon))
+                                            {
+                                                <i class="@parent.Icon fs-5"></i>
+                                            }
+                                        </td>
+                                        <td><span class="text-muted fst-italic">—</span></td>
+                                        <td class="text-center">
+                                            @if (parent.isActive)
+                                            {
+                                                <span class="badge bg-success">@Resources.MenuItemResource.Active</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">@Resources.MenuItemResource.Inactive</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="btn-group">
+                                                <button class="btn btn-sm btn-outline-primary"
+                                                        @onclick='() => NavigationManager.NavigateTo($"/Menus/edit/{parent.Id}")'
+                                                        title="@Resources.Common.Edit">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-danger"
+                                                        @onclick="() => DeleteMenu(parent.Id)"
+                                                        title="@Resources.MenuItemResource.Delete">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+
+                                    @foreach (var child in children)
+                                    {
+                                        <tr>
+                                            <td></td>
+                                            <td class="ps-4 text-muted">└ @child.Name</td>
+                                            <td>@child.Text</td>
+                                            <td class="text-center text-muted">@child.Index</td>
+                                            <td>
+                                                @if (!string.IsNullOrWhiteSpace(child.Url))
+                                                {
+                                                    <a href="@child.Url" class="text-truncate d-inline-block" style="max-width:200px" title="@child.Url">@child.Url</a>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                @if (!string.IsNullOrWhiteSpace(child.Icon))
+                                                {
+                                                    <i class="@child.Icon fs-5"></i>
+                                                }
+                                            </td>
+                                            <td class="text-muted">@parent.Name</td>
+                                            <td class="text-center">
+                                                @if (child.isActive)
+                                                {
+                                                    <span class="badge bg-success">@Resources.MenuItemResource.Active</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">@Resources.MenuItemResource.Inactive</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="btn-group">
+                                                    <button class="btn btn-sm btn-outline-primary"
+                                                            @onclick='() => NavigationManager.NavigateTo($"/Menus/edit/{child.Id}")'
+                                                            title="@Resources.Common.Edit">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-danger"
+                                                            @onclick="() => DeleteMenu(child.Id)"
+                                                            title="@Resources.MenuItemResource.Delete">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            @if (TotalItems > PageSize)
+            {
+                <CustomPagination CurrentPage="@CurrentPage"
+                                  TotalItems="@TotalItems"
+                                  OnPageChangeCallback="OnPageChange"
+                                  OnPageSizeChangeCallback="OnPageSizeChange" />
+            }
+        }
+    </div>
+</div>

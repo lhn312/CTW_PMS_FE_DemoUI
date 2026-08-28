@@ -1,0 +1,33 @@
+@import '../variables';
+
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: $spacing-xl;
+    text-align: center;
+    color: $text-muted;
+
+    &-icon {
+        font-size: 3rem;
+        margin-bottom: $spacing-md;
+        color: $gray-color;
+    }
+
+    &-title {
+        font-size: $font-size-lg;
+        font-weight: $font-weight-bold;
+        margin-bottom: $spacing-sm;
+        color: $text-dark;
+    }
+
+    &-message {
+        font-size: $font-size-base;
+        margin-bottom: $spacing-md;
+    }
+
+    &-action {
+        margin-top: $spacing-md;
+    }
+} 

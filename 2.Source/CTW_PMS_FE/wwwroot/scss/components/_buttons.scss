@@ -1,0 +1,65 @@
+@import '../variables';
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-sm;
+    padding: $spacing-sm $spacing-md;
+    font-weight: 500;
+    border-radius: $border-radius-md;
+    transition: $transition-base;
+    cursor: pointer;
+    border: none;
+    outline: none;
+
+    &-sm {
+        padding: $spacing-xs $spacing-sm;
+        font-size: $font-size-sm;
+    }
+
+    &-primary {
+        background: $primary-color;
+        color: $white;
+
+        &:hover {
+            background: $primary-hover;
+        }
+    }
+
+    &-secondary {
+        background: $secondary-color;
+        color: $white;
+
+        &:hover {
+            background: darken($secondary-color, 10%);
+        }
+    }
+
+    &-light {
+        background: $light-color;
+        border: 1px solid $border-color;
+        color: $dark-color;
+
+        &:hover {
+            background: darken($light-color, 5%);
+        }
+    }
+
+    &-danger {
+        background: $danger-color;
+        color: $white;
+
+        &:hover {
+            background: darken($danger-color, 10%);
+        }
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    i {
+        font-size: 1.1em;
+    }
+} 

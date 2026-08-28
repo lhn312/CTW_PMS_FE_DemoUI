@@ -1,0 +1,291 @@
+@page "/jartests/create"
+@page "/jartests/edit/{Id:int}"
+@inherits BasePageComponent
+@using BootstrapBlazor.Components
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.Jartest
+@using CTW_PMS_FE.Models.JartestTemplate
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@using CTW_PMS_FE.Models.Shift
+@inject IJartestService JartestService
+@inject IJartestTemplateService JartestTemplateService
+@inject IPlantService PlantService
+@inject IPlantClusterService PlantClusterService
+@inject IShiftService ShiftService
+@inject ILogger<JartestModel> Logger
+@inject IValidator<JartestModel> JartestValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật phiếu Jartest" : "Thêm phiếu Jartest") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? $"Cập nhật phiếu Jartest - {ModelCode}" : "Thêm mới phiếu Jartest")" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">
+                    <i class="ri-information-line align-middle me-1 text-muted"></i>
+                    Thông tin chung
+                </h4>
+            </div>
+            <div class="card-body">
+                @if (Model == null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else
+                {
+                    <EditForm id="jartest-form"
+                              Model="@Model"
+                              OnSubmit="ValidateAndSubmit"
+                              FormName="formName">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Mã phiếu</label>
+                                <input class="form-control" value="@ModelCode" disabled />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Biểu mẫu Jartest <span class="text-danger">*</span></label>
+                                <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "JartestTemplateId") == true ? "is-invalid" : "")}")"
+                                             @bind-Value="Model.JartestTemplateId"
+                                             @bind-Value:after="OnTemplateChanged">
+                                    <option value="0">-- Chọn biểu mẫu Jartest --</option>
+                                    @foreach (var t in AvailableTemplates)
+                                    {
+                                        <option value="@t.Id">@t.Name</option>
+                                    }
+                                </InputSelect>
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Model.JartestTemplateId))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Cụm xử lý</label>
+                                <input class="form-control" value="@(Model.ClusterName ?? "—")" disabled />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Nhà máy</label>
+                                <input class="form-control" value="@(string.IsNullOrEmpty(Model.PlantName) ? "—" : Model.PlantName)" disabled />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ngày thực hiện <span class="text-danger">*</span></label>
+                                <input type="date"
+                                       class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "LogDate") == true ? "is-invalid" : "")}")"
+                                       value="@LogDateText"
+                                       @onchange="OnLogDateChanged" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Model.LogDate))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ca trực <span class="text-danger">*</span></label>
+                                <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "ShiftId") == true ? "is-invalid" : "")}")"
+                                             @bind-Value="Model.ShiftId"
+                                             @bind-Value:after="OnShiftChanged">
+                                    <option value="0">-- Chọn ca trực --</option>
+                                    @foreach (var s in AvailableShifts)
+                                    {
+                                        <option value="@s.Id">@FormatShift(s)</option>
+                                    }
+                                </InputSelect>
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Model.ShiftId))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Mốc giờ áp dụng <span class="text-danger">*</span></label>
+                                <select class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "RecordTime") == true ? "is-invalid" : "")}")"
+                                        value="@RecordTimeText"
+                                        @onchange="OnRecordTimeChanged"
+                                        disabled="@(Model.ShiftId <= 0)">
+                                    <option value="">-- Chọn mốc giờ --</option>
+                                    @foreach (var t in ShiftMilestones)
+                                    {
+                                        <option value="@t.ToString("yyyy-MM-ddTHH:mm:ss")">@t.ToString("HH:mm")</option>
+                                    }
+                                </select>
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Model.RecordTime))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Người thực hiện</label>
+                                <input class="form-control" value="@Model.PerformedByName" disabled />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ghi chú chung</label>
+                                <InputTextArea class="form-control"
+                                               @bind-Value="Model.GeneralNote"
+                                               rows="3"
+                                               maxlength="500"
+                                               placeholder="Nhập ghi chú chung..." />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Model.GeneralNote))"
+                                                         ShowError="true" />
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                            {
+                                <div class="col-12">
+                                    <Alert Color="Color.Danger"><span>@ErrorMessage</span></Alert>
+                                </div>
+                            }
+                        </div>
+                    </EditForm>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model?.Results.Any() == true)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h4 class="mb-0">
+                        <i class="ri-bar-chart-2-line align-middle me-1 text-muted"></i>
+                        Kết quả Jartest
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:60px">STT</th>
+                                    <th>Chỉ số</th>
+                                    <th style="width:120px">Đơn vị</th>
+                                    <th style="width:160px">Giá trị</th>
+                                    <th>Ghi chú</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Results.Count; i++)
+                                {
+                                    var r = Model.Results[i];
+                                    <tr>
+                                        <td class="text-center">@(i + 1)</td>
+                                        <td>@r.FieldName</td>
+                                        <td>@(r.Unit ?? "—")</td>
+                                        <td>
+                                            <input class="form-control form-control-sm"
+                                                   type="text"
+                                                   inputmode="decimal"
+                                                   value="@r.Value"
+                                                   @onchange="e => OnResultValueChanged(r, e)" />
+                                        </td>
+                                        <td>
+                                            <input class="form-control form-control-sm"
+                                                   type="text"
+                                                   value="@r.Note"
+                                                   @onchange="e => OnResultNoteChanged(r, e)"
+                                                   placeholder="Thêm ghi chú..." />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">
+                    <i class="ri-attachment-line align-middle me-1 text-muted"></i>
+                    Tài liệu đính kèm
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="border border-2 border-dashed rounded p-4 text-center">
+                            <i class="ri-image-line fs-1 text-muted"></i>
+                            <div class="fw-semibold mt-2">Tải lên hình ảnh</div>
+                            <small class="text-muted d-block mb-2">PNG, JPG tối đa 5MB</small>
+                            <InputFile OnChange="OnImageSelected" accept="image/png,image/jpeg" />
+                            @if (ImageUploading)
+                            {
+                                <div class="small text-muted mt-2">Đang tải...</div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border border-2 border-dashed rounded p-4 text-center">
+                            <i class="ri-file-text-line fs-1 text-muted"></i>
+                            <div class="fw-semibold mt-2">Tải lên tài liệu</div>
+                            <small class="text-muted d-block mb-2">PDF, DOCX tối đa 10MB</small>
+                            <InputFile OnChange="OnDocumentSelected" accept=".pdf,.docx" />
+                            @if (DocumentUploading)
+                            {
+                                <div class="small text-muted mt-2">Đang tải...</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                @if (Model!.Attachments.Any())
+                {
+                    <div class="mt-3">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tên tệp</th>
+                                        <th style="width:120px">Loại</th>
+                                        <th style="width:120px">Kích thước</th>
+                                        <th style="width:80px"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var a in Model.Attachments)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <i class="@(a.AttachmentType == JartestAttachmentType.Image ? "ri-image-line" : "ri-file-text-line") me-1"></i>
+                                                @a.FileName
+                                            </td>
+                                            <td>@(a.AttachmentType == JartestAttachmentType.Image ? "Hình ảnh" : "Tài liệu")</td>
+                                            <td>@FormatSize(a.FileSize)</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                                        @onclick="() => RemoveAttachment(a)">
+                                                    <i class="ri-delete-bin-line"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model != null)
+{
+    <div class="d-flex justify-content-end gap-2 mb-4">
+        <button type="button" class="btn btn-secondary" @onclick="NavigateBack">
+            <i class="bi bi-x-circle"></i> Hủy
+        </button>
+        <button type="button" class="btn btn-outline-primary" @onclick="SaveDraft">
+            <i class="bi bi-save"></i> Lưu nháp
+        </button>
+        <button type="button" class="btn btn-success" @onclick="SaveAndSync">
+            <i class="ri-share-forward-line"></i> Lưu và đồng bộ vào nhật ký
+        </button>
+    </div>
+}

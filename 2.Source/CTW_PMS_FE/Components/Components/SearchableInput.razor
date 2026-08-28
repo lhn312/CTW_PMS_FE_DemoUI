@@ -1,0 +1,127 @@
+﻿@typeparam TItem
+
+<div class="position-relative searchableinput @(!AdvancedFilter ? "no-radius" : string.Empty)">
+    <input type="text"
+           class="form-control"
+           placeholder="@Placeholder"
+           @bind-value="SearchText"
+           @bind-value:event="oninput"
+           @onfocus="OnInputFocus"
+           @onblur="OnInputBlur"
+           @onclick:stopPropagation />
+
+    @if (ShowSuggestions && FilteredItems.Any())
+    {
+        <div class="suggestions-list">
+            @foreach (var item in FilteredItems)
+            {
+                <div class="suggestion-item" @onclick="() => OnItemSelected(item)">
+                    @GetDisplayText(item)
+                </div>
+            }
+        </div>
+    }
+</div>
+
+
+<style>
+    .searchableinput {
+    flex:1;
+    }
+
+    .searchableinput.no-radius > input.form-control{
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    }
+    .suggestions-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background-color: white;
+    border: 1px solid #ddd;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 1000;
+    }
+
+    .suggestion-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    }
+
+    .suggestion-item:hover {
+    background-color: #f1f1f1;
+    }
+
+</style>
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "Nhập từ khóa tìm kiếm...";
+    [Parameter] public IEnumerable<TItem> Items { get; set; } = Array.Empty<TItem>();
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public Func<TItem, string> TextSelector { get; set; }
+    [Parameter] public Func<TItem, string> ValueSelector { get; set; }
+    [Parameter]
+    public bool AdvancedFilter { get; set; }
+    [Parameter]
+    public EventCallback<bool> AdvancedFilterChanged { get; set; }
+
+    private bool ShowSuggestions { get; set; } = false;
+    private string _searchText = "";
+    private string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (_searchText != value)
+            {
+                _searchText = value;
+                ShowSuggestions = !string.IsNullOrWhiteSpace(_searchText);
+            }
+
+            ValueChanged.InvokeAsync(value);
+        }
+    }
+
+    private IEnumerable<TItem> FilteredItems =>
+        string.IsNullOrWhiteSpace(SearchText)
+            ? Array.Empty<TItem>()
+            : Items?.Where(x => GetDisplayText(x).Contains(SearchText, StringComparison.OrdinalIgnoreCase))
+              ?? Array.Empty<TItem>();
+
+    private string GetDisplayText(TItem item) =>
+        TextSelector?.Invoke(item) ?? item?.ToString() ?? "";
+
+    private async Task OnItemSelected(TItem item)
+    {
+        Value = ValueSelector(item);
+        SearchText = GetDisplayText(item);
+        ShowSuggestions = false;
+
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task OnInputBlur()
+    {
+        await Task.Delay(150);
+        ShowSuggestions = false;
+    }
+
+    private async Task OnInputFocus()
+    {
+        ShowSuggestions = true;
+    }
+
+    public async Task ClearSearchText()
+    {
+        SearchText = "";
+        if (Value != null)
+        {
+            Value = default;
+            await ValueChanged.InvokeAsync(Value);
+        }
+        ShowSuggestions = false; 
+    }
+}

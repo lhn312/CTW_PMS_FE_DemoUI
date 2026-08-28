@@ -1,0 +1,5 @@
+Warehouse Management System has 3 main function 
+
++ Material Management: CRUD Material, Material Has a QRCODE to scan. QRCODE has generated from MaterialCode. 
++ StockIn: when stock in, User create a Stock In Document. It has DocumentNo, CreateDate,.... and Scan Qrcode from material for Detail
++ StockOut: like stock in, User create a Stock Out Document. It has DocumentNo, CreateDate,.... and Scan Qrcode from material for Detail

@@ -1,0 +1,207 @@
+@page "/MenuPermission"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Components.Components
+@using CTW_PMS_FE.Resources
+@inject IMenuPermissionService MenuPermissionService
+@inject IValidator<MenuPermissionModel> MenuPermissionValidator
+@inject ILogger<MenuPermissionModel> Logger
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@inject LoadingService LoadingService
+@inject ToastService ToastService
+
+@code {
+    private List<MenuPermissionModel> MenuPermissions = new();
+    private int allTotal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await LoadData();
+    }
+
+    protected override async Task LoadData()
+    {
+        try
+        {
+            if (!CheckIsRole("Administrators"))
+            {
+                await ToastService.Error(Resources.Auth.NoPermission);
+                NavigationManager.NavigateTo("/");
+                return;
+            }
+
+            LoadingService.IsLoading = true;
+
+            var allPermissions = await MenuPermissionService.GetAllAsync();
+            var allRoles = await MenuPermissionService.GetAllRoleAsync();
+
+            var merged = new List<MenuPermissionModel>();
+            foreach (var role in allRoles)
+            {
+                var existing = allPermissions.FirstOrDefault(x => x.RoleName == role.Name);
+                merged.Add(existing ?? new MenuPermissionModel
+                {
+                    Id = 0,
+                    RoleName = role.Name,
+                    MenuPermissionDetails = new List<MenuPermissionDetailModel>()
+                });
+            }
+
+            allTotal = merged.Count;
+            TotalItems = allTotal;
+            MenuPermissions = merged
+                .Skip((CurrentPage - 1) * PageSize)
+                .Take(PageSize)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi tải danh sách phân quyền menu");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private bool CheckIsRole(string role) => UserRoles.Contains(role);
+
+    private void NavigateToView(string roleName)
+        => NavigationManager.NavigateTo($"/MenuPermission/view/{Uri.EscapeDataString(roleName)}");
+
+    private async Task HandleSearch()
+    {
+        CurrentPage = 1;
+        await LoadData();
+    }
+
+    protected override async Task ClearFilters()
+    {
+        await base.ClearFilters();
+        await LoadData();
+    }
+
+    private async Task OnKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleSearch();
+    }
+}
+
+<PageHeader Title="Phân quyền Menu" />
+
+<div class="row">
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h4 class="mb-0">
+                        <i class="ri-menu-line align-middle me-1 text-muted"></i>
+                        @Resources.Common.MenuPermissionList
+                    </h4>
+                    <small class="text-muted">Phân hệ: FMS</small>
+                </div>
+            </div>
+
+            <div class="card-body">
+                @if (MenuPermissions == null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">@Resources.Common.Loading</span>
+                        </div>
+                        <p class="text-muted mt-3">@Resources.Common.Loading</p>
+                    </div>
+                }
+                else if (!MenuPermissions.Any())
+                {
+                    <div class="text-center py-5">
+                        <i class="ri-shield-line text-muted" style="font-size:3rem"></i>
+                        <h5 class="text-muted mt-3">@Resources.Common.NoData</h5>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive table-card">
+                        <table class="table table-hover table-nowrap align-middle mb-2">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:50px">STT</th>
+                                    <th>@Resources.Common.RoleName</th>
+                                    <th class="text-center" style="width:120px">Trạng thái</th>
+                                    <th class="text-center" style="width:100px">@Resources.Common.Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{
+                                    var index = 0;
+                                }
+                                @foreach (var perm in MenuPermissions)
+                                {
+                                    var rowIndex = (CurrentPage - 1) * PageSize + index + 1;
+                                    index++;
+                                    var hasPermissions = perm.Id > 0 || perm.MenuPermissionDetails.Any();
+
+                                    <tr>
+                                        <td class="text-center fw-medium">@rowIndex</td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0 me-3">
+                                                    <div class="avatar-sm">
+                                                        <div class="avatar-title rounded-circle bg-primary-subtle text-primary">
+                                                            <i class="ri-shield-user-line"></i>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="flex-grow-1">
+                                                    <h6 class="mb-0">
+                                                        <a href="#" class="text-body"
+                                                           @onclick="() => NavigateToView(perm.RoleName)"
+                                                           @onclick:preventDefault>
+                                                            @perm.RoleName
+                                                        </a>
+                                                    </h6>
+                                                    <small class="text-muted">
+                                                        @perm.MenuPermissionDetails.Count mục phân quyền
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            @if (hasPermissions)
+                                            {
+                                                <span class="badge bg-success">Đã cấu hình</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Chưa cấu hình</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <button class="btn btn-sm btn-soft-primary"
+                                                    @onclick="() => NavigateToView(perm.RoleName)"
+                                                    title="@Resources.Common.Edit">
+                                                <i class="ri-pencil-line"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (TotalItems > PageSize)
+                    {
+                        <div class="mt-3">
+                            <CustomPagination CurrentPage="@CurrentPage"
+                                              TotalItems="@TotalItems"
+                                              OnPageChangeCallback="OnPageChange"
+                                              OnPageSizeChangeCallback="OnPageSizeChange" />
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

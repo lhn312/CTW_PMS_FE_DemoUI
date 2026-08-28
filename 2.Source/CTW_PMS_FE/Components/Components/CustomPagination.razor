@@ -1,0 +1,110 @@
+﻿@using Microsoft.Extensions.Options
+
+@inject IOptions<AppOptions> Options
+
+<Pagination PageCount="@TotalPages" ShowPaginationInfo="true" ShowPageInfo="@(TotalItems > 10)" OnPageLinkClick="OnPageClick" Alignment="Alignment.Right">
+    <PageInfoTemplate>
+        <div class="page-info me-2">
+            <div class="page-info-label">@Resources.Common.DisplayQuantity</div>
+            <Select class="page-size-select" Value="PageSize" Items="PageItemsSource" ValueExpression="@(() => PageSize)" ValueChanged="@((int val) => OnPageSizeChange(val))" />
+        </div>
+    </PageInfoTemplate>
+</Pagination>
+
+@code {
+    [Parameter]
+    public int CurrentPage { get; set; } = 1;
+
+    [Parameter]
+    public int TotalItems { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnPageChangeCallback { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnPageSizeChangeCallback { get; set; }
+
+    [Parameter]
+    public int PageSize { get; set; } = 10;
+
+    /// <summary>
+    /// Set to true to ignore Options.PageSize and use only the PageSize parameter from parent
+    /// </summary>
+    [Parameter]
+    public bool IgnoreOptionsPageSize { get; set; } = false;
+
+    private int TotalPages  { get; set; } 
+
+    private int StartPage { get; set; }
+
+    private int EndPage { get; set; } 
+
+    private List<SelectedItem>? PageItemsSource { get; set; }
+
+    private int _previousTotalItems = -1;
+    private int _previousCurrentPage = -1;
+    private int _previousPageSize = -1;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        PageItemsSource = new List<SelectedItem>()
+        {
+            new("10", "10"),
+            new("20", "20"),
+            new("50", "50"),
+            new("100", "100")
+        };
+        if (!IgnoreOptionsPageSize && Options != null && Options.Value.PageSize > 0)
+        {
+            PageSize = Options.Value.PageSize;
+        }
+        InitStartEndPage();
+    }
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+
+        // Kiểm tra nếu có thay đổi trong các parameter quan trọng
+        if (_previousTotalItems != TotalItems ||
+            _previousCurrentPage != CurrentPage ||
+            _previousPageSize != PageSize)
+        {
+            InitStartEndPage();
+
+            // Cập nhật giá trị trước đó
+            _previousTotalItems = TotalItems;
+            _previousCurrentPage = CurrentPage;
+            _previousPageSize = PageSize;
+        }
+    }
+
+    private void InitStartEndPage()
+    {
+        TotalPages = (int) Math.Ceiling(TotalItems / (double)PageSize);
+        StartPage = Math.Max(1, CurrentPage - 2);
+        EndPage = Math.Min(TotalPages, StartPage + 4);
+    }
+
+    public void RefreshPagination()
+    {
+        InitStartEndPage();
+        StateHasChanged();
+    }
+
+    private async Task OnPageClick(int pageIndex)
+    {
+        await OnPageChangeCallback.InvokeAsync(pageIndex);
+    }
+
+    private async Task OnPageSizeChange(int newPageSize)
+    {
+        //Set lại newPageSize
+        PageSize = newPageSize;
+        InitStartEndPage();
+        //Reset State
+        await OnPageSizeChangeCallback.InvokeAsync(newPageSize);
+        await OnPageChangeCallback.InvokeAsync(1);
+    }
+} 

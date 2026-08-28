@@ -1,0 +1,249 @@
+@using CTW_PMS_FE.Models.ShiftAssignment
+@using CTW_PMS_FE.Models.Team
+@inject IJSRuntime JSRuntime
+
+@code {
+    [Parameter] public ShiftAssignmentClusterModel ClusterData { get; set; } = new();
+    [Parameter] public int PlantId { get; set; }
+    [Parameter] public IReadOnlyList<TeamModel> AvailableTeams { get; set; } = [];
+    [Parameter] public string? ValidationError { get; set; }
+    [Parameter] public EventCallback<ShiftAssignmentClusterModel> OnChanged { get; set; }
+
+    private bool _showAddModal;
+
+    private async Task OnTeamChanged(int? newTeamId)
+    {
+        if (newTeamId == ClusterData.TeamId) return;
+
+        if (ClusterData.Members.Count > 0)
+        {
+            var confirmed = await JSRuntime.InvokeAsync<bool>("confirm",
+                "Đổi kíp sẽ thay thế danh sách nhân viên hiện tại. Bạn có chắc chắn không?");
+            if (!confirmed) return;
+        }
+
+        if (newTeamId == null)
+        {
+            ClusterData.TeamId = null;
+            ClusterData.TeamName = null;
+            ClusterData.LeaderUserId = null;
+            ClusterData.LeaderName = null;
+            ClusterData.Members.Clear();
+        }
+        else
+        {
+            var team = AvailableTeams.FirstOrDefault(t => t.Id == newTeamId);
+            if (team is null) return;
+
+            ClusterData.TeamId = team.Id;
+            ClusterData.TeamName = team.Name;
+            ClusterData.Members = team.Members.Select(m => new ShiftAssignmentMemberModel
+            {
+                UserId = m.UserId,
+                EmployeeCode = m.EmployeeCode,
+                FullName = m.FullName,
+                DepartmentName = m.DepartmentName
+            }).ToList();
+
+            // Auto-select default leader from team config
+            var defaultLeader = ClusterData.Members.FirstOrDefault(m => m.UserId == team.LeaderUserId);
+            ClusterData.LeaderUserId = defaultLeader?.UserId;
+            ClusterData.LeaderName = defaultLeader?.FullName;
+        }
+
+        await OnChanged.InvokeAsync(ClusterData);
+    }
+
+    private async Task SetLeader(string userId)
+    {
+        if (ClusterData.LeaderUserId == userId)
+        {
+            // Bỏ chọn nếu click lại radio đang chọn
+            ClusterData.LeaderUserId = null;
+            ClusterData.LeaderName = null;
+        }
+        else
+        {
+            var member = ClusterData.Members.FirstOrDefault(m => m.UserId == userId);
+            ClusterData.LeaderUserId = member?.UserId;
+            ClusterData.LeaderName = member?.FullName;
+        }
+        await OnChanged.InvokeAsync(ClusterData);
+    }
+
+    private async Task RemoveMember(string userId)
+    {
+        ClusterData.Members.RemoveAll(m => m.UserId == userId);
+        if (ClusterData.LeaderUserId == userId)
+        {
+            ClusterData.LeaderUserId = null;
+            ClusterData.LeaderName = null;
+        }
+        await OnChanged.InvokeAsync(ClusterData);
+    }
+
+    private async Task OnMembersAdded(List<ShiftAssignmentMemberModel> newMembers)
+    {
+        foreach (var m in newMembers)
+        {
+            if (!ClusterData.Members.Any(x => x.UserId == m.UserId))
+                ClusterData.Members.Add(m);
+        }
+        _showAddModal = false;
+        await OnChanged.InvokeAsync(ClusterData);
+    }
+
+    private List<string> GetExcludedIds() => ClusterData.Members.Select(m => m.UserId).ToList();
+
+    private string RadioName => $"leader_{ClusterData.ClusterId}";
+    private string TeamRadioName => $"team_{ClusterData.ClusterId}";
+}
+
+<div class="card mb-3 border">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between py-2">
+        <h6 class="mb-0 fw-semibold">
+            <i class="ri-stack-line me-1 text-primary"></i>@ClusterData.ClusterName
+        </h6>
+        <div class="d-flex align-items-center gap-2">
+            @if (!string.IsNullOrEmpty(ClusterData.LeaderUserId))
+            {
+                <span class="badge bg-warning-subtle text-warning border small">
+                    <i class="ri-user-star-line me-1"></i>TC: @ClusterData.LeaderName
+                </span>
+            }
+            <span class="badge bg-primary-subtle text-primary border">@ClusterData.Members.Count NV</span>
+        </div>
+    </div>
+    <div class="card-body p-3">
+        @if (!string.IsNullOrWhiteSpace(ValidationError))
+        {
+            <div class="alert alert-danger py-2 mb-3" role="alert">
+                <i class="ri-error-warning-line me-1"></i>@ValidationError
+            </div>
+        }
+
+        <!-- Kíp trực -->
+        <div class="mb-3">
+            <div class="form-label form-label-sm fw-medium mb-2">Kíp trực</div>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="form-check mb-0">
+                    <input id="team_@(ClusterData.ClusterId)_none"
+                           class="form-check-input"
+                           type="radio"
+                           name="@TeamRadioName"
+                           checked="@(ClusterData.TeamId is null)"
+                           @onchange="() => OnTeamChanged(null)" />
+                    <label class="form-check-label" for="team_@(ClusterData.ClusterId)_none">
+                        Không chọn kíp
+                    </label>
+                </div>
+                @foreach (var team in AvailableTeams)
+                {
+                    <div class="form-check mb-0">
+                        <input id="team_@(ClusterData.ClusterId)_@(team.Id)"
+                               class="form-check-input"
+                               type="radio"
+                               name="@TeamRadioName"
+                               checked="@(ClusterData.TeamId == team.Id)"
+                               @onchange="() => OnTeamChanged(team.Id)" />
+                        <label class="form-check-label" for="team_@(ClusterData.ClusterId)_@(team.Id)">
+                            @team.Name
+                        </label>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Danh sách nhân viên -->
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <label class="form-label form-label-sm fw-medium mb-0">Danh sách nhân viên</label>
+            <button class="btn btn-sm btn-outline-primary" @onclick="() => _showAddModal = true">
+                <i class="ri-user-add-line me-1"></i>+ Thêm
+            </button>
+        </div>
+        @if (ClusterData.Members.Any())
+        {
+            <div class="table-responsive mb-2">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:48px" class="text-center" title="Trưởng ca">
+                                <i class="ri-user-star-line text-warning"></i>
+                            </th>
+                            <th>Họ và tên</th>
+                            <th class="d-none d-md-table-cell">Đơn vị/Tổ</th>
+                            <th>Ghi chú</th>
+                            <th style="width:40px"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in ClusterData.Members)
+                        {
+                            var isLeader = member.UserId == ClusterData.LeaderUserId;
+                            <tr class="@(isLeader ? "table-warning bg-opacity-50" : "")">
+                                <td class="text-center">
+                                    <input type="radio"
+                                           class="form-check-input"
+                                           name="@RadioName"
+                                           checked="@isLeader"
+                                           title="Chọn làm Trưởng ca"
+                                           @onchange="() => SetLeader(member.UserId)" />
+                                </td>
+                                <td>
+                                    <span class="fw-medium">@member.FullName</span>
+                                    @if (isLeader)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border ms-1 small">Trưởng ca</span>
+                                    }
+                                    <div class="d-md-none small text-muted">@member.DepartmentName</div>
+                                </td>
+                                <td class="d-none d-md-table-cell text-muted small">@member.DepartmentName</td>
+                                <td>
+                                    <input type="text" class="form-control form-control-sm"
+                                           placeholder="Ghi chú..."
+                                           value="@member.Note"
+                                           @onchange="@(e => member.Note = e.Value?.ToString())" />
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-soft-danger btn-icon"
+                                            @onclick="() => RemoveMember(member.UserId)"
+                                            title="Bỏ khỏi danh sách"
+                                            aria-label="Bỏ khỏi danh sách">
+                                        <i class="ri-delete-bin-line" aria-hidden="true"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="text-muted" style="font-size:0.78rem">
+                <i class="ri-information-line me-1"></i>Chọn radio <i class="ri-user-star-line text-warning"></i> để đánh dấu Trưởng ca.
+            </div>
+        }
+        else
+        {
+            <div class="text-center text-muted py-2 border rounded mb-2 small">
+                <i class="ri-user-line me-1"></i>Chưa có nhân viên trong cụm này
+            </div>
+        }
+
+        <!-- Ghi chú cụm -->
+        <div class="mt-3">
+            <label class="form-label form-label-sm fw-medium mb-1">Ghi chú cụm</label>
+            <textarea class="form-control form-control-sm" rows="2"
+                      placeholder="Ghi chú cho cụm này..."
+                      value="@ClusterData.Note"
+                      @onchange="@(async e => { ClusterData.Note = e.Value?.ToString(); await OnChanged.InvokeAsync(ClusterData); })">
+            </textarea>
+        </div>
+    </div>
+</div>
+
+@if (_showAddModal)
+{
+    <AddMemberModal PlantId="@PlantId"
+                    ExcludedUserIds="@GetExcludedIds()"
+                    OnConfirm="OnMembersAdded"
+                    OnCancel="() => _showAddModal = false" />
+}

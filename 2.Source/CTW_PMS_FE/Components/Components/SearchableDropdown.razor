@@ -1,0 +1,152 @@
+﻿@using Microsoft.AspNetCore.Components
+@using System.Linq
+@typeparam TItem
+@typeparam TValue
+
+<div class="dropdown w-100">
+    <button class="form-select d-flex justify-content-between align-items-center @CssClass" type="button" data-bs-toggle="dropdown" aria-expanded="false" @onclick="OnDropdownClick">
+        <span class="text-truncate me-2">
+            @if (SelectedItem != null)
+            {
+                @GetDisplayText(SelectedItem)
+            }
+            else if (Value != null)
+            {
+                var item = Items.FirstOrDefault(i => EqualityComparer<TValue>.Default.Equals(ValueSelector(i), Value));
+                @(item != null ? GetDisplayText(item) : Placeholder)
+            }
+            else
+            {
+                @Placeholder
+            }
+        </span>
+    </button>
+
+    <div class="dropdown-menu w-100">
+        @if (AllowSearch)
+        {
+            <div class="px-3 py-2 border-bottom">
+                <div class="position-relative">
+                    <input type="text"
+                           class="form-control form-control-sm"
+                           placeholder="@Resources.Common.Search"
+                           @bind-value="SearchText"
+                           @bind-value:event="oninput"
+                           @onclick:stopPropagation
+                           @ref="SearchInputRef" />
+                    @if (ShowSelectAll && (Value != null || !string.IsNullOrEmpty(SearchText)))
+                    {
+                        <button class="btn btn-clear" type="button" @onclick="ClearSelection" title="Xóa">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        <div style="max-height: 250px; overflow-y: auto;">
+            @if (FilteredItems.Any())
+            {
+                @foreach (var item in FilteredItems)
+                {
+                    var isSelected = EqualityComparer<TValue>.Default.Equals(ValueSelector(item), Value);
+                    <button type="button"
+                            class="dropdown-item @(isSelected ? "active" : "")"
+                            @onclick="() => OnItemSelected(item)">
+                        @GetDisplayText(item)
+                    </button>
+                }
+            }
+            else
+            {
+                <div class="dropdown-item disabled">@Resources.Common.CanNotFindData</div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .dropdown-menu {
+        max-height: none !important;
+    }
+
+    .btn-clear {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        border: none;
+        background: transparent;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        color: #6c757d;
+    }
+
+        .btn-clear:hover {
+            color: #000;
+        }
+</style>
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "Select...";
+    [Parameter] public IEnumerable<TItem> Items { get; set; } = Array.Empty<TItem>();
+    [Parameter] public TValue Value { get; set; }
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+    [Parameter] public Func<TItem, string> TextSelector { get; set; }
+    [Parameter] public Func<TItem, TValue> ValueSelector { get; set; }
+    [Parameter] public bool AllowSearch { get; set; } = true;
+    [Parameter] public bool ShowSelectAll { get; set; } = true;
+    [Parameter] public string SelectAllText { get; set; } = "Clear selection";
+    [Parameter] public string CssClass { get; set; } = "";
+
+    private string SearchText { get; set; } = "";
+    private TItem SelectedItem { get; set; }
+    private ElementReference SearchInputRef;
+
+    private async Task OnDropdownClick()
+    {
+        if (AllowSearch)
+        {
+            await SearchInputRef.FocusAsync();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Value != null)
+        {
+            SelectedItem = Items.FirstOrDefault(i => EqualityComparer<TValue>.Default.Equals(ValueSelector(i), Value));
+        }
+    }
+
+    private IEnumerable<TItem> FilteredItems =>
+        string.IsNullOrWhiteSpace(SearchText)
+            ? Items
+            : Items.Where(x => GetDisplayText(x).Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+
+    private string GetDisplayText(TItem item) =>
+        TextSelector?.Invoke(item) ?? item?.ToString() ?? "";
+
+    private async Task OnItemSelected(TItem item)
+    {
+        SelectedItem = item;
+        var value = ValueSelector(item);
+        if (!EqualityComparer<TValue>.Default.Equals(Value, value))
+        {
+            Value = value;
+            await ValueChanged.InvokeAsync(Value);
+        }
+    }
+
+    private async Task ClearSelection()
+    {
+        SearchText = "";
+        SelectedItem = default;
+        if (Value != null)
+        {
+            Value = default;
+            await ValueChanged.InvokeAsync(Value);
+        }
+    }
+} 

@@ -1,0 +1,278 @@
+@page "/Menus/create"
+@page "/Menus/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Components.Components
+@using CTW_PMS_FE.Helper
+@using CTW_PMS_FE.Resources
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private MenuModel Menu = new();
+    private List<MenuModel>? ListMenus;
+    private FluentValidation.Results.ValidationResult? validationResult;
+    private Dictionary<string, string> validationErrors = new();
+    private int parentIdValue;
+
+    private IEnumerable<SelectedItem> MenuParentSelectItems
+    {
+        get
+        {
+            return MenuTreeHelper.BuildParentDropdownItems(ListMenus, excludeId: Id)
+                .Select(item => new SelectedItem { Value = item.Value, Text = item.Label });
+        }
+    }
+
+    [Inject] private IMenuService MenuService { get; set; } = default!;
+    [Inject] private IValidationService ValidationService { get; set; } = default!;
+    [Inject] private IValidator<MenuModel> MenuValidator { get; set; } = default!;
+    [Inject] private ILogger<MenuModel> Logger { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            await base.OnInitializedAsync();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error(ex.Message);
+            Logger.LogError(ex, "Lỗi khi khởi tạo MenuForm");
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    protected override async Task LoadData()
+    {
+        ListMenus = await MenuService.GetAllAsync() ?? new List<MenuModel>();
+
+        if (Id.HasValue)
+        {
+            try
+            {
+                var loaded = await MenuService.GetByIdAsync(Id.Value);
+                if (loaded == null)
+                {
+                    await ToastService.Error(Resources.MenuItemResource.Error);
+                    NavigateBack();
+                    return;
+                }
+                Menu = loaded;
+                parentIdValue = Menu.ParentId ?? 0;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Lỗi khi tải menu id={Id}", Id);
+                NavigateBack();
+            }
+        }
+        else
+        {
+            Menu = new MenuModel();
+            parentIdValue = 0;
+        }
+    }
+
+    private async Task ValidateAndSubmit()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            Menu.ParentId = parentIdValue == 0 ? null : parentIdValue;
+            validationErrors.Clear();
+            validationResult = await MenuValidator.ValidateAsync(Menu);
+
+            if (!validationResult.IsValid)
+            {
+                foreach (var error in validationResult.Errors)
+                    validationErrors[error.PropertyName] = error.ErrorMessage;
+
+                StateHasChanged();
+                return;
+            }
+
+            await HandleValidSubmit();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi validate/submit menu");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            ApiResult<MenuModel>? res;
+
+            if (!Id.HasValue)
+                res = await MenuService.CreateAsync(Menu);
+            else
+                res = await MenuService.UpdateAsync(Id.Value, Menu);
+
+            if (res == null || !res.IsSucceeded)
+            {
+                await ToastService.Error(res?.Message ?? Resources.MenuItemResource.UpdateDataFailed);
+                return;
+            }
+
+            await ToastService.Success(Resources.MenuItemResource.UpdateDataSuccess);
+            NavigateBack();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi lưu menu");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+    }
+
+    private void NavigateBack() => NavigationManager.NavigateTo("/Menus");
+}
+
+<PageHeader Title="@(Id == null ? Resources.MenuItemResource.Create : Resources.MenuItemResource.Edit)"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem> {
+                new(Resources.MenuItemResource.Title, "/Menus"),
+                new(Id == null ? Resources.MenuItemResource.Create : Resources.MenuItemResource.Edit)
+            })">
+    <ActionButtons>
+        <button class="btn btn-secondary" @onclick="NavigateBack">
+            <i class="bi bi-arrow-left"></i> @Resources.Common.Back
+        </button>
+    </ActionButtons>
+</PageHeader>
+
+@if (Menu == null)
+{
+    <div class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">@Resources.MenuItemResource.Loading</span>
+        </div>
+    </div>
+}
+else
+{
+    <Card>
+        <BodyTemplate>
+            <EditForm Model="@Menu" OnValidSubmit="HandleValidSubmit">
+                <div class="row g-3">
+                    <div class="col-md-6 mx-auto">
+
+                        <div class="mb-3">
+                            <label for="name" class="form-label">
+                                @Resources.MenuItemResource.Name
+                                <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="name"
+                                       placeholder="@Resources.Common.EnterMenuName"
+                                       class="@($"form-control {ValidationService.GetValidationCssClass(validationResult, "Name", "required")}")"
+                                       @bind-Value="Menu.Name" />
+                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                     PropertyName="Name"
+                                                     ShowError="true" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="text" class="form-label">
+                                @Resources.MenuItemResource.Text
+                                <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="text" class="form-control"
+                                       placeholder="@Resources.Common.DisplayNameOnSidebar"
+                                       @bind-Value="Menu.Text" />
+                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                     PropertyName="Text"
+                                                     ShowError="true" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="parent" class="form-label">@Resources.MenuItemResource.ParentMenu</label>
+                            <Select id="parent"
+                                    Items="@MenuParentSelectItems"
+                                    SkipValidate="true"
+                                    TValue="int"
+                                    @bind-Value="parentIdValue"
+                                    ShowSearch="true" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="url" class="form-label">@Resources.MenuItemResource.Url</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                                <InputText id="url" class="form-control"
+                                           placeholder="@Resources.MenuItemResource.UrlPlaceholder"
+                                           @bind-Value="Menu.Url" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="icon" class="form-label">
+                                @Resources.MenuItemResource.Icon
+                                <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    @((MarkupString)$"<i class=\"{(string.IsNullOrWhiteSpace(Menu.Icon) ? "bi bi-question" : Menu.Icon)}\"></i>")
+                                </span>
+                                <InputText id="icon" class="form-control"
+                                           placeholder="@Resources.MenuItemResource.IconPlaceholder"
+                                           @bind-Value="Menu.Icon" />
+                            </div>
+                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                     PropertyName="Icon"
+                                                     ShowError="true" />
+                            <div class="form-text text-muted">Ví dụ: <code>ri-home-line</code>, <code>bi bi-grid</code></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="index" class="form-label">@Resources.MenuItemResource.Index</label>
+                            <InputNumber id="index" class="form-control" placeholder="0" @bind-Value="Menu.Index" />
+                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                     PropertyName="Index"
+                                                     ShowError="true" />
+                            <div class="form-text text-muted">Số thứ tự hiển thị trên sidebar (nhỏ hơn = hiển thị trước)</div>
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <InputCheckbox id="active" class="form-check-input" @bind-Value="Menu.isActive" />
+                            <label class="form-check-label" for="active">@Resources.Common.Active</label>
+                        </div>
+
+                        @if (Id.HasValue && !string.IsNullOrWhiteSpace(Menu.ServiceName))
+                        {
+                            <div class="alert alert-info py-2 mb-3">
+                                <small>
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Phân hệ: <strong>@Menu.ServiceName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(Menu.Audience))
+                                    {
+                                        <span class="ms-2">(audience: <code>@Menu.Audience</code>)</span>
+                                    }
+                                </small>
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-center gap-3 mt-4">
+                            <button type="button" class="btn btn-primary" @onclick="ValidateAndSubmit">
+                                <i class="bi bi-save"></i> @Resources.MenuItemResource.Save
+                            </button>
+                            <button type="button" class="btn btn-secondary" @onclick="NavigateBack">
+                                <i class="bi bi-x-circle"></i> @Resources.MenuItemResource.Cancel
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </EditForm>
+        </BodyTemplate>
+    </Card>
+}

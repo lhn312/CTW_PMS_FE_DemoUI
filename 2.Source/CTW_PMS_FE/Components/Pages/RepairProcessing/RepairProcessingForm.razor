@@ -1,0 +1,2168 @@
+@* @page "/repair/add"
+@page "/repair/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_RMS_FE.Components.Components
+@using CTW_RMS_FE.Enums
+@using CTW_RMS_FE.Helper
+@using CTW_RMS_FE.Models.Location
+@using CTW_RMS_FE.Models.Common
+@using CTW_RMS_FE.Models.Repair
+@using CTW_RMS_FE.Resources
+
+<PageHeader Title="@(Id == null ? Resources.RepairResource.Create : Resources.RepairResource.Update)"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem> {
+                                                                                    new(Resources.RepairResource.RepairProcessingList, "/Repair"),
+                                                                                    new(Id == null ? Resources.RepairResource.CreateRepairProcessing : Resources.RepairResource.UpdateRepairProcessing)
+                                                                                })">
+    <ActionButtons>
+        <button type="button"
+                class="btn btn-soft-primary btn-sm"
+                @onclick="ReLoadData">
+            <i class="bi bi-arrow-clockwise"></i>
+            @Resources.RepairResource.ReLoadData
+        </button>
+        @if (repair != null &&
+                ((IsManagerOrLeader && repair.AcceptedStatus != true) ||
+                (!IsManagerOrLeader && !IsPersistedCompleted)))
+        {
+            <button type="button" class="btn btn-soft-success" @onclick="ValidateAndSubmit">
+                <i class="bi bi-save"></i> @Resources.Common.Save
+            </button>
+        }
+        <a href="/repair" class="btn btn-soft-secondary">
+            <i class="bi bi-arrow-left"></i> @Resources.Common.Back
+        </a>
+    </ActionButtons>
+</PageHeader>
+
+@if (repair == null)
+{
+    <div class="text-center">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">@Resources.Common.Loading</span>
+        </div>
+    </div>
+}
+else
+{
+    <EditForm Model="@repair" OnValidSubmit="HandleValidSubmit">
+        @if (!string.IsNullOrEmpty(ErrorMesssage))
+        {
+            <Alert Color="Color.Danger">
+                <span>@ErrorMesssage</span>
+            </Alert>
+        }
+        <div class="row repair-processing-form">
+            <div class="col-12">
+                <!-- Thông tin phiếu báo tin điểm bể -->
+                <SectionCard Title="@NotificationResource.NotificationInfo" ColorClass="section-info" IconClass="bi bi-telephone-fill" InitialCollapsed="true">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.NotificationNo</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.NotificationNo) ? "---" : repair.Notification.NotificationNo)' />
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.NotificationDate</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.NotificationDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.ReporterName</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.ReporterName) ? "---" : repair.Notification.ReporterName)' />
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.ReporterPhoneNumber</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.ReporterPhoneNumber) ? "---" : repair.Notification.ReporterPhoneNumber)' />
+                        </div>
+                    </div>
+                </SectionCard>
+                <!-- Thông tin phân công kiểm tra -->
+                <SectionCard Title="@NotificationResource.AssignmentInfo" ColorClass="section-info" IconClass="bi bi-person-check-fill" InitialCollapsed="true">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.EmployeeName</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.EmployeeName) ? "---" : repair.Notification.EmployeeName)' />
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.AssignmentDate</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.AssignmentDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                        </div>
+                    </div>
+                    
+                </SectionCard>
+                <!-- Thông tin Kết quả kiểm tra -->
+                <SectionCard Title="@NotificationResource.CheckResult" ColorClass="section-check" IconClass="bi bi-check-circle-fill" InitialCollapsed="false">
+                    <!-- Địa chỉ-->
+                    <div class="d-flex align-items-center mb-3 mt-2">
+                        <h5 class="mb-0 flex-shrink-0">@NotificationResource.AddressInfo</h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-1">
+                            <label class="form-label">@NotificationResource.HouseNumber</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.Location.SONHA) ? "---" : repair.Notification.Location.SONHA)' />
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label">@NotificationResource.KDC</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.Location.TEN_KDC) ? "---" : repair.Notification.Location.TEN_KDC)' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.Street</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.Location.TEN_DP) ? "---" : repair.Notification.Location.TEN_DP)' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.Ward</label>
+                            <BootstrapLabel class="text-primary" Value='@(phuongXas?.FirstOrDefault(p => p.Id == repair.Notification.Location.ID_PHUONG)?.TENPHUONG ?? "---")' />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.Address</label>
+                            <BootstrapLabel class="text-primary" Value='@(string.IsNullOrEmpty(repair.Notification.CheckAddress) ? "---" : repair.Notification.CheckAddress)' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.ViewMap</label>
+                            @if (!string.IsNullOrEmpty(repair.Notification.Coordinates))
+                            {
+                                <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(repair.Notification.Coordinates)"
+                                   target="_blank" class="text-primary">
+                                    @repair.Notification.Coordinates
+                                </a>
+                            }
+                            else
+                            {
+                                <BootstrapLabel class="text-primary" Value="---" />
+                            }
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center mb-3 mt-2">
+                        <h5 class="mb-0 flex-shrink-0">@NotificationResource.CheckResult</h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.TankType</label>
+                            @{
+                                var tankTypeDesc = Enum.GetValues(typeof(TankTypeEnum))
+                                .Cast<TankTypeEnum>()
+                                .FirstOrDefault(t => (int)(object)t == repair.Notification.TankType);
+                            }
+                            <BootstrapLabel class="text-primary" Value='@(tankTypeDesc.GetDescription() ?? "---")' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.CheckDateEnd</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.CheckDateEnd?.ToString("dd/MM/yyyy HH:mm") ?? "---")' />
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.FollowUpRequired</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.FollowUpRequired.GetValueOrDefault() ? "✓" : "---")' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.AppointmentDate</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.AppointmentDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.ApprovalStatus</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.ApprovalStatus == 1 ? NotificationResource.StatusPending :
+                                                                                                                                 repair.Notification.ApprovalStatus == 2 ? NotificationResource.StatusApproved :
+                                                                                                                                 repair.Notification.ApprovalStatus == 3 ? NotificationResource.StatusRejected : "---")' />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">@NotificationResource.ConfirmedDate</label>
+                            <BootstrapLabel class="text-primary" Value='@(repair.Notification.ConfirmedDate?.ToString("dd/MM/yyyy HH:mm") ?? "---")' />
+                        </div>
+                </div>
+            </SectionCard>
+
+                <SectionCard Title="@RepairResource.UpdateAfterRepair" ColorClass="section-repair" IconClass="bi bi-wrench-adjustable-circle-fill" InitialCollapsed="@(!IsUser)">
+                    <fieldset>
+                        <div class="row">
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.RepairNo</label>
+                                @if (CanEditUser)
+                                    {
+                                        <InputText @bind-Value="repair.RepairNo"
+                                                   class="@ValidationService.GetValidationCssClass(validationResult, "RepairNo", "form-control required")" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(repair.RepairNo))"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(string.IsNullOrEmpty(repair.RepairNo) ? "---" : repair.RepairNo)' />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.RepairDate</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <input type="text" class="@ValidationService.GetValidationCssClass(validationResult, "RepairDate", "form-control required")"
+                                               @bind="repair.RepairDate"
+                                               @bind:after="OnRepairDateChanged"
+                                               data-provider="flatpickr"
+                                               @bind:format="dd/MM/yyyy"
+                                               data-date-format="d/m/Y">
+
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(repair.RepairDate))"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(repair.RepairDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6 col-lg-3 px-1">
+                                <div class="mb-3">
+                                    @if (CanEditUser)
+                                    {
+                                        <CustomInputText Label="@Resources.RepairResource.WorkContent"
+                                                         @bind-Value="repair.WorkContent"
+                                                         Suggestions="WorkContentSuggestions"
+                                                         Placeholder="@Resources.RepairResource.WorkContent"
+                                                         CssClass="@ValidationService.GetValidationCssClass(validationResult, "WorkContent", "form-control required")"
+                                                         ShowClearButton="true" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(repair.WorkContent))"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <label class="form-label">@Resources.RepairResource.WorkContent</label>
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(string.IsNullOrEmpty(repair.WorkContent) ? "---" : repair.WorkContent)' />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6 col-lg-3 px-1">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.WorkDescription</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <InputText @bind-Value="repair.WorkDescription"
+                                                   class="@ValidationService.GetValidationCssClass(validationResult, "WorkDescription", "form-control")" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(repair.WorkDescription))"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(string.IsNullOrEmpty(repair.WorkDescription) ? "---" : repair.WorkDescription)' />
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.SurfaceType</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <InputSelect @bind-Value="repair.Property.SurfaceType"
+                                                     class="@ValidationService.GetValidationCssClass(validationResult, "Property.SurfaceType", "form-select required")">
+                                            <option value="">@WorkOrderProcessingResource.SurfaceTypePlaceHolder</option>
+                                            @foreach (var item in surfaceTypes)
+                                            {
+                                                <option value="@item.Id">@item.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="Property.SurfaceType"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value="@(surfaceTypes?.FirstOrDefault(x => x.Id == repair.Property.SurfaceType)?.Name ?? "---")" />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.SurfaceThickness</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <InputNumber @bind-Value="repair.Property.SurfaceThickness"
+                                                     class="@ValidationService.GetValidationCssClass(validationResult, "Property.SurfaceThickness", "form-control required")" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="Property.SurfaceThickness"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(repair.Property.SurfaceThickness?.ToString() ?? "---")' />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.PipeDepth</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <InputNumber @bind-Value="repair.Property.PipeDepth"
+                                                     class="@ValidationService.GetValidationCssClass(validationResult, "Property.PipeDepth", "form-control required")" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="Property.PipeDepth"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(repair.Property.PipeDepth?.ToString() ?? "---")' />
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mb-3">
+                                    <label class="form-label">@Resources.RepairResource.ContactPerson</label>
+                                    @if (CanEditUser)
+                                    {
+                                        <InputText @bind-Value="repair.ContactName"
+                                                   class="@ValidationService.GetValidationCssClass(validationResult, "ContactName", "form-control required")" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(repair.ContactName))"
+                                                                 ShowError="true" />
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-primary"
+                                                        Value='@(string.IsNullOrEmpty(repair.ContactName) ? "---" : repair.ContactName)' />
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- Danh sách vật tư hư hỏng -->
+                    <div class="d-flex align-items-center mb-3 mt-4">
+                        <h5 class="mb-0 flex-shrink-0">
+                            @RepairResource.DamagedMaterialList
+                        </h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <fieldset>
+                        @if (CanEditUser)
+                        {
+                            <div class="rounded-3 p-3 mb-3"
+                                 style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                     @onclick="() => showAddDamagedMaterialForm = !showAddDamagedMaterialForm">
+                                    <h6 class="mb-0 text-primary">
+                                        <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterDamagedMaterial
+                                    </h6>
+                                    <i class="bi @(showAddDamagedMaterialForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                </div>
+                                <div class="row mb-0 mobile-add-form @(showAddDamagedMaterialForm ? "show" : "")" id="addDamagedMaterialRow">
+                                    <div class="col-12 col-md-4 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Resources.RepairResource.DamagedMaterial</label>
+                                            <SearchableDropdown TItem="DamagedMaterialModel"
+                                                                TValue="int?"
+                                                                Items="@(damagedMaterials ?? new List<DamagedMaterialModel>())"
+                                                                @bind-Value="damagedMaterialId"
+                                                                TextSelector="@(material => material.Name ?? string.Empty)"
+                                                                ValueSelector="@(material => (int?)material.Id)"
+                                                                Placeholder="@RepairResource.SelectDamagedMaterialPlaceholder"
+                                                                AllowSearch="true"
+                                                                ShowSelectAll="true" />
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="DamagedMaterialDetail.DamagedMaterialId"
+                                                                     ShowError="true" />
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-3 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Resources.RepairResource.MaterialType</label>
+                                            <SearchableDropdown TItem="DamagedMaterialTypeModel"
+                                                                TValue="int?"
+                                                                Items="@(damagedMaterialTypes ?? new List<DamagedMaterialTypeModel>())"
+                                                                @bind-Value="damagedMaterialTypeId"
+                                                                TextSelector="@(type => type.Name ?? string.Empty)"
+                                                                ValueSelector="@(type => (int?)type.Id)"
+                                                                Placeholder="@RepairResource.SelectDamagedMaterialTypePlaceholder"
+                                                                AllowSearch="true"
+                                                                ShowSelectAll="true" />
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="DamagedMaterialDetail.DamagedMaterialTypeId"
+                                                                     ShowError="true" />
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-3 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Resources.RepairResource.Diameter</label>
+                                            <SearchableDropdown TItem="DiameterModel"
+                                                                TValue="int?"
+                                                                Items="@(diameters ?? new List<DiameterModel>())"
+                                                                @bind-Value="diameterId"
+                                                                TextSelector="@(diameter => diameter.Name ?? string.Empty)"
+                                                                ValueSelector="@(diameter => (int?)diameter.Id)"
+                                                                Placeholder="@RepairResource.SelectDiameterPlaceholder"
+                                                                AllowSearch="true"
+                                                                ShowSelectAll="true" />
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-2 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">&nbsp;</label>
+                                            <button class="btn btn-primary w-100" type="button" @onclick="AddDamagedMaterial">
+                                                <i class="bi bi-plus-lg"></i> @Resources.Common.Create
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="mt-3 mb-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <h6 class="mb-0 text-secondary">
+                                    <i class="bi bi-list-check me-1"></i> @RepairResource.DamagedMaterialList
+                                </h6>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-center d-none d-md-table-cell">STT</th>
+                                            <th class="text-center">@Resources.RepairResource.DamagedMaterial</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.RepairResource.MaterialType</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.RepairResource.Diameter</th>
+                                            <th class="text-center"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (repair.DamagedMaterials != null && repair.DamagedMaterials.Any())
+                                        {
+                                            @foreach (var item in repair.DamagedMaterials)
+                                            {
+                                                <tr>
+                                                    <td class="text-center d-none d-md-table-cell">
+                                                        @(repair.DamagedMaterials.IndexOf(item) + 1)
+                                                    </td>
+                                                    <td>
+                                                        <div class="fw-semibold">
+                                                            @(item.DamagedMaterialName ?? damagedMaterials?.FirstOrDefault(m => m.Id == item.DamagedMaterialId)?.Name ?? "-")
+                                                        </div>
+                                                        <div class="d-md-none text-muted small">
+                                                            @Resources.RepairResource.MaterialType: @(item.DamagedMaterialTypeName ?? damagedMaterialTypes?.FirstOrDefault(t => t.Id == item.DamagedMaterialTypeId)?.Name ?? "-")
+                                                        </div>
+                                                        <div class="d-md-none text-muted small">
+                                                            @Resources.RepairResource.Diameter: @(item.DiameterName ?? diameters?.FirstOrDefault(d => d.Id == item.DiameterId)?.Name ?? "-")
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center d-none d-md-table-cell">
+                                                        @(item.DamagedMaterialTypeName ?? damagedMaterialTypes?.FirstOrDefault(t => t.Id == item.DamagedMaterialTypeId)?.Name ?? "-")
+                                                    </td>
+                                                    <td class="text-center d-none d-md-table-cell">
+                                                        @(item.DiameterName ?? diameters?.FirstOrDefault(d => d.Id == item.DiameterId)?.Name ?? "-")
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (CanEditUser)
+                                                        {
+                                                            <button class="btn btn-sm btn-soft-danger"
+                                                                    type="button"
+                                                                    @onclick="() => RemoveDamagedMaterial(item)">
+                                                                <i class="ri-delete-bin-line"></i>
+                                                            </button>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <tr>
+                                                <td class="text-center" colspan="5">
+                                                    <span class="text-muted">@RepairResource.NoDamagedMaterialMessage</span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                 PropertyName="DamagedMaterials"
+                                                 ShowError="true" />
+                    </fieldset>
+
+                    <!--  Danh sách vật tư sửa chữa -->
+                    <div class="d-flex align-items-center mb-3 mt-4">
+                        <h5 class="mb-0 flex-shrink-0 ">
+                            @RepairResource.MaterialList
+                        </h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <fieldset>
+                        @if (CanEditUser)
+                        {
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox"
+                                       id="noRepairMaterialCheckbox"
+                                       style="width: 24px; height: 24px; margin-top: 0;"
+                                       checked="@(repair?.StockOutInfo?.AllowEmptyMaterialList ?? false)"
+                                       @onchange="OnNoRepairMaterialChanged" />
+                                <label class="form-check-label" for="noRepairMaterialCheckbox">
+                                    Không có vật tư sửa chữa
+                                </label>
+                            </div>
+                        }
+
+                        @if (CanEditUser && !(repair?.StockOutInfo?.AllowEmptyMaterialList ?? false))
+                        {
+                            <div class="rounded-3 p-3 mb-3"
+                                 style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                     @onclick="() => showAddStockOutDetailForm = !showAddStockOutDetailForm">
+                                    <h6 class="mb-0 text-primary">
+                                        <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterRepairMaterial
+                                    </h6>
+                                    <i class="bi @(showAddStockOutDetailForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                </div>
+                                <div class="row mb-0 align-items-end mobile-add-form @(showAddStockOutDetailForm ? "show" : "")" id="addStockOutDetailRow">
+                                    <div class="col-12 col-md-4 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Common.Material</label>
+                                            <QRCodeScanner OnAdd="@HandleQRScan" />
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-3 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Common.Condition</label>
+                                            <Select @bind-Value="selectedConditionId" ShowSearch="true">
+                                                <Options>
+                                                    @foreach (var condition in listConditions ?? new List<ConditionModel>())
+                                                    {
+                                                        <SelectOption Text="@condition.Name" Value="@condition.Id.ToString()" />
+                                                    }
+                                                </Options>
+                                            </Select>
+                                            <div class="validation-message-reserve">
+                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                         PropertyName="StockOutDetail.ConditionId"
+                                                                         ShowError="true" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-2 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@RepairResource.Quantity</label>
+                                            <InputNumber @bind-Value="stockOutQuantity"
+                                                         class="form-control"
+                                                         min="0.01"
+                                                         step="0.01" />
+                                            <div class="validation-message-reserve">
+                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                         PropertyName="StockOutDetail.Quantity"
+                                                                         ShowError="true" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-2 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">&nbsp;</label>
+                                            <button class="btn btn-primary w-100" type="button" @onclick="AddStockOutDetail">
+                                                <i class="bi bi-plus-lg"></i> @Resources.Common.Create
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else if (repair?.StockOutInfo?.AllowEmptyMaterialList == true)
+                        {
+                            <div class="alert alert-info mb-3" role="alert">
+                                Đã chọn không có vật tư sửa chữa.
+                            </div>
+                        }
+                        <div class="mt-3 mb-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <h6 class="mb-0 text-secondary">
+                                    <i class="bi bi-list-check me-1"></i> @RepairResource.MaterialList
+                                </h6>
+                            </div>
+                            <div class="table-responsive mt-2">
+                                <table class="table table-hover align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-center d-none d-md-table-cell">STT</th>
+                                            <th class="text-center">@Resources.Common.Material</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.Common.Condition</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.Common.Unit</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.RepairResource.QuantityOut</th>
+                                            <th class="text-center d-none d-md-table-cell">@Resources.RepairResource.QuantityUsed</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (repair?.StockOutInfo.StockOutDetails != null && repair.StockOutInfo.StockOutDetails.Any())
+                                        {
+                                            @foreach (var detail in repair.StockOutInfo.StockOutDetails)
+                                            {
+                                                var detailIndex = repair.StockOutInfo.StockOutDetails.IndexOf(detail);
+                                                <tr>
+                                                    <td class="text-center d-none d-md-table-cell">
+                                                        @(detailIndex + 1)
+                                                    </td>
+                                                    <td>
+                                                        <div class="fw-semibold">
+                                                            <Badge Color="Color.Primary"> @(detail.MaterialCode) </Badge>
+                                                            @(detail.MaterialName)
+                                                        </div>
+                                                        <div class="d-md-none mt-1">
+                                                            <div class="row gx-2 mb-1">
+                                                                <div class="col-6">
+                                                                    <div class="text-muted small">@Resources.Common.Condition</div>
+                                                                    <span>@(detail.ConditionName ?? "-")</span>
+                                                                </div>
+                                                                <div class="col-6">
+                                                                    <div class="text-muted small">@Resources.Common.Unit</div>
+                                                                    <span>@(detail.UnitOfMeasurementName ?? "-")</span>
+                                                                </div>
+                                                            </div>
+                                                            <div class="row gx-2">
+                                                                <div class="col-6">
+                                                                    <div class="text-muted small">@Resources.RepairResource.QuantityOut</div>
+                                                                    @if (!(!CanEditUser))
+                                                                    {
+                                                                        <InputNumber @bind-Value="detail.QuantityOut"
+                                                                                     class="@ValidationService.GetValidationCssClass(validationResult, $"StockOutInfo.StockOutDetails[{detailIndex}].QuantityOut", "form-control form-control-sm text-center")"
+                                                                                     min="0.01"
+                                                                                     step="0.01"
+                                                                                     disabled="true" />
+                                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                 PropertyName="@($"StockOutInfo.StockOutDetails[{detailIndex}].QuantityOut")"
+                                                                                                 ShowError="true" />
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="badge bg-info-subtle text-info">@(detail.QuantityOut)</span>
+                                                                    }
+                                                                </div>
+                                                                <div class="col-6">
+                                                                    <div class="text-muted small">@Resources.RepairResource.QuantityUsed</div>
+                                                                    @if (!(!CanEditUser))
+                                                                    {
+                                                                        <InputNumber @bind-Value="detail.QuantityUsed"
+                                                                                     class="@ValidationService.GetValidationCssClass(validationResult, $"StockOutInfo.StockOutDetails[{detailIndex}].QuantityUsed", "form-control form-control-sm text-center")"
+                                                                                     min="0.01"
+                                                                                     step="0.01" />
+                                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                 PropertyName="@($"StockOutInfo.StockOutDetails[{detailIndex}].QuantityUsed")"
+                                                                                                 ShowError="true" />
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="badge bg-info-subtle text-info">@(detail.QuantityUsed)</span>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center d-none d-md-table-cell">@(detail.ConditionName ?? "-")</td>
+                                                    <td class="text-center d-none d-md-table-cell">@(detail.UnitOfMeasurementName ?? "-")</td>
+                                                    <td class="text-center d-none d-md-table-cell" disabled>
+                                                        @if (!(!CanEditUser))
+                                                        {
+                                                            <InputNumber @bind-Value="detail.QuantityOut"
+                                                                         class="@ValidationService.GetValidationCssClass(validationResult, $"StockOutInfo.StockOutDetails[{detailIndex}].QuantityOut", "form-control form-control-sm text-center")"
+                                                                         min="0.01"
+                                                                         step="0.01"
+                                                                         disabled="true" />
+                                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                     PropertyName="@($"StockOutInfo.StockOutDetails[{detailIndex}].QuantityOut")"
+                                                                                     ShowError="true" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-info-subtle text-info">@(detail.QuantityOut)</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center d-none d-md-table-cell">
+                                                        @if (!(!CanEditUser))
+                                                        {
+                                                            <InputNumber @bind-Value="detail.QuantityUsed"
+                                                                         class="@ValidationService.GetValidationCssClass(validationResult, $"StockOutInfo.StockOutDetails[{detailIndex}].QuantityUsed", "form-control form-control-sm text-center")"
+                                                                         min="0.01"
+                                                                         step="0.01" />
+                                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                     PropertyName="@($"StockOutInfo.StockOutDetails[{detailIndex}].QuantityUsed")"
+                                                                                     ShowError="true" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-info-subtle text-info">@(detail.QuantityUsed)</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (!(!CanEditUser))
+                                                        {
+                                                            <button class="btn btn-sm btn-soft-danger"
+                                                                    type="button"
+                                                                    @onclick="() => RemoveStockOutDetail(detail)">
+                                                                <i class="ri-delete-bin-line"></i>
+                                                            </button>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <tr>
+                                                <td colspan="7" class="text-center text-muted">
+                                                    @RepairResource.NoMaterialAdded
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                     PropertyName="StockOutInfo.StockOutDetails"
+                                                     ShowError="true" />
+                        </div>
+                    </fieldset>
+
+                    <!-- Cập nhật hình ảnh thi công sửa chữa -->
+                    <div class="d-flex align-items-center mb-3 mt-4">
+                        <h5 class="mb-0 flex-shrink-0">
+                            @RepairResource.UpdateRepairImagesTitle
+                        </h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                   
+                    <!-- Hình ảnh thi công -->
+                    <div class="row">
+                        <div class="col-12 col-md-6 col-lg-6 px-1">
+                            <div class="mb-3">
+                                <label class="form-label">@RepairResource.RepairImagesAndDamagedMaterial</label>
+                                @if (!CanEditUser)
+                                {
+                                    @if (repair.AfterRepairImages != null && repair.AfterRepairImages.Any())
+                                    {
+                                        <div class="mt-2 d-flex flex-wrap gap-2">
+                                            @foreach (var image in repair.AfterRepairImages)
+                                            {
+                                                <img src="@image"
+                                                     alt="@RepairResource.RepairImagesAndDamagedMaterial"
+                                                     class="img-thumbnail"
+                                                     @onclick="() => ShowModal(image)"
+                                                     style="max-width: 150px; max-height: 150px; cursor: pointer;" />
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <BootstrapLabel class="text-muted" Value="@RepairResource.AfterRepairImageEmpty" />
+                                    }
+                                }
+                                else
+                                {
+                                    <InputFile OnChange="HandleImageUpload"
+                                               accept="image/*"
+                                               multiple
+                                               class="form-control required"
+                                               disabled="@IsDone" />
+                                    <small class="form-text text-muted">@RepairResource.AfterRepairImageHint</small>
+
+                                    @if (repair.AfterRepairImages != null && repair.AfterRepairImages.Any())
+                                    {
+                                        <div class="mt-2">
+                                            <div class="d-flex flex-wrap gap-2">
+                                                @foreach (var image in repair.AfterRepairImages)
+                                                {
+                                                    <div class="position-relative">
+                                                        <img src="@image"
+                                                             alt="@RepairResource.AfterRepairImageLabel"
+                                                             class="img-thumbnail"
+                                                             @onclick="() => ShowModal(image)"
+                                                             style="max-width: 150px; max-height: 150px; cursor: pointer;" />
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
+                                                                @onclick="() => RemoveImage(image)">
+                                                            <i class="ri-delete-bin-line"></i>
+                                                        </button>
+                                                    </div>
+                                                }
+                                            </div>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger mt-2"
+                                                    @onclick="RemoveAllImages">
+                                                <i class="ri-delete-bin-line me-1"></i> @RepairResource.DeleteImage
+                                            </button>
+                                        </div>
+                                    }
+                                    else if (!string.IsNullOrEmpty(repair.AfterRepairImage))
+                                    {
+                                        <div class="mt-2">
+                                            <a href="@repair.AfterRepairImage" target="_blank" rel="noopener noreferrer">
+                                                <img src="@repair.AfterRepairImage"
+                                                     alt="@RepairResource.AfterRepairImageLabel"
+                                                     class="img-thumbnail"
+                                                     style="max-width: 300px; max-height: 300px; cursor: pointer;" />
+                                            </a>
+                                        </div>
+                                    }
+
+                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                             PropertyName="@(nameof(repair.AfterRepairImages))"
+                                                             ShowError="true" />
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Thời gian thực hiện -->
+                    <div class="d-flex align-items-center mb-3 mt-1">
+                        <h5 class="mb-0 flex-shrink-0">
+                            @RepairResource.Work
+                        </h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <fieldset>
+                        <div class="row">
+                            <div class="card">
+                                <div class="col-12 mt-2">
+                                    @if (CanEditUser)
+                                    {
+                                        <div class="rounded-3 p-3 mb-3"
+                                             style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                            <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                                 @onclick="() => showAddEmployeeForm = !showAddEmployeeForm">
+                                                <h6 class="mb-0 text-primary">
+                                                    <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterParticipatingEmployees
+                                                </h6>
+                                                <i class="bi @(showAddEmployeeForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                            </div>
+                                            <div class="row gx-2 mobile-add-form @(showAddEmployeeForm ? "show" : "")" id="addEmployeeRow">
+                                                <div class="col-12 col-md-4 col-lg-4 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.EmployeePlaceHolder</label>
+                                                    <MultiSelect TValue="List<string>"
+                                                                 Items="@employeesSelectItem"
+                                                                 @bind-Value="selectedEmployeeValuesList"
+                                                                 ShowSearch="true"
+                                                                 class="form-control form-control-sm"
+                                                                 PlaceHolder="@RepairResource.SelectEmployee" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EmployeeDetail.EmployeeId"
+                                                                             ShowError="true" />
+                                                </div>
+                                                <div class="col-12 col-md-2 col-lg-2 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.StartTimeLabel</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="employeeStartTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y H:i"
+                                                           data-enable-time="true"
+                                                           placeholder="@RepairResource.WorkTimeStartLabel" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EmployeeDetail.StartTime"
+                                                                             ShowError="true" />
+                                                </div>
+                                                <div class="col-12 col-md-2 col-lg-2 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.EndTimeLabel</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="employeeEndTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y H:i"
+                                                           data-enable-time="true"
+                                                           placeholder="@RepairResource.WorkTimeEndLabel" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EmployeeDetail.EndTime"
+                                                                             ShowError="true" />
+                                                </div>
+
+                                                <div class="col-12 col-md-2 col-lg-2 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@WorkOrderProcessingResource.Note</label>
+                                                    <InputText @bind-Value="employeeNote"
+                                                               class="form-control form-control-sm"
+                                                               placeholder="@WorkOrderProcessingResource.Note" />
+                                                </div>
+
+                                                <div class="col-12 col-md-2 col-lg-2">
+                                                    <label class="form-label mb-1">&nbsp;</label>
+                                                    <button class="btn btn-primary w-100" type="button" @onclick="AddMultipleEmployees">
+                                                        <i class="bi bi-plus-lg"></i> @Resources.Common.Create
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="mt-3 mb-5">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <h6 class="mb-0 text-secondary">
+                                            <i class="bi bi-list-check me-1"></i> @RepairResource.ParticipatingEmployeesList
+                                        </h6>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th class="text-center">@EmployeeResource.Name</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.StartTimeLabel</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.EndTimeLabel</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.Note</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @if (repair.Employees != null && repair.Employees.Any())
+                                                {
+                                                    @foreach (var employee in repair.Employees)
+                                                    {
+                                                        <tr>
+                                                            <td>
+                                                                <div class="d-flex justify-content-between align-items-start">
+                                                                    <div class="fw-semibold flex-grow-1">@GetLastNameEmployee(employee.EmployeeName)</div>
+                                                                    @if (CanEditUser)
+                                                                    {
+                                                                        <button type="button" class="btn btn-soft-danger btn-sm d-md-none flex-shrink-0 ms-2" @onclick="() => RemoveEmployee(employee)">
+                                                                            <i class="bi bi-trash"></i>
+                                                                        </button>
+                                                                    }
+                                                                </div>
+                                                                <div class="d-md-none mt-1">
+                                                                    <div class="row gx-2">
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.StartTimeLabel</div>
+                                                                            @if (!CanEditUser)
+                                                                            {
+                                                                                <span>@(employee.StartTime.HasValue? employee.StartTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="employee.StartTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeStartLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].StartTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.EndTimeLabel</div>
+                                                                            @if (!CanEditUser)
+                                                                            {
+                                                                                <span>@(employee.EndTime.HasValue? employee.EndTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="employee.EndTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeEndLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].EndTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="text-muted small mt-1">@RepairResource.Note</div>
+                                                                    @if (!CanEditUser)
+                                                                    {
+                                                                        <span>@(employee.Note ?? "-")</span>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <InputText @bind-Value="employee.Note"
+                                                                                   class="form-control form-control-sm"
+                                                                                   placeholder="@RepairResource.Note" />
+                                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                 PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].Note")"
+                                                                                                 ShowError="true" />
+                                                                    }
+                                                                </div>
+                                                            </td>
+                                                            <td class="text-center time-col d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(employee.StartTime.HasValue? employee.StartTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="employee.StartTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectStartTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].StartTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center time-col d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(employee.EndTime.HasValue? employee.EndTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="employee.EndTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectEndTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].EndTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(employee.Note ?? "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <InputText @bind-Value="employee.Note"
+                                                                               class="form-control form-control-sm"
+                                                                               placeholder="@RepairResource.Note"
+                                                                               style="min-width: 150px;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Employees[{repair.Employees.IndexOf(employee)}].Note")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="d-none d-md-table-cell">
+                                                                @if (CanEditUser)
+                                                                {
+                                                                    <button type="button" class="btn btn-soft-danger btn-sm" @onclick="() => RemoveEmployee(employee)">
+                                                                        <i class="bi bi-trash"></i>
+                                                                    </button>
+                                                                }
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <tr>
+                                                        <td colspan="5" class="text-center text-muted">
+                                                            @RepairResource.NoEmployeeAdded
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                             PropertyName="Employees"
+                                                             ShowError="true" />
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- Quản lý thời gian sử dụng thiết bị -->
+                    <div class="d-flex align-items-center mb-3 mt-1">
+                        <h5 class="mb-0 flex-shrink-0 ">
+                            @RepairResource.EquipmentUsageTitle
+                        </h5>
+                        <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                    </div>
+                    <fieldset>
+                        <div class="row">
+                            <div class="card">
+                                <div class="col-12 mt-2">
+                                    @if (CanEditUser)
+                                    {
+                                        <div class="rounded-3 p-3 mb-3"
+                                             style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                            <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                                 @onclick="() => showAddEquipmentForm = !showAddEquipmentForm">
+                                                <h6 class="mb-0 text-primary">
+                                                    <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterUsedEquipment
+                                                </h6>
+                                                <i class="bi @(showAddEquipmentForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                            </div>
+                                            <div class="row gx-2 mobile-add-form @(showAddEquipmentForm ? "show" : "")" id="addEquipmentRow">
+                                                <div class="col-12 col-md-4 col-lg-4 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.EquipmentPlaceHolder</label>
+                                                    <Select @bind-Value="equipmentId"
+                                                            PlaceHolder="@RepairResource.SelectEquipmentPlaceholder"
+                                                            CustomClass="form-select mb-0"
+                                                            ShowSearch="true">
+                                                        <Options>
+                                                            <SelectOption Text="@RepairResource.SelectEquipmentOption" Value="-1" />
+                                                            @if (equipments != null)
+                                                            {
+                                                                @foreach (var eq in equipments)
+                                                                {
+                                                                    <SelectOption Text="@($"{eq.Code} - {eq.Name}")" Value="@eq.Id.ToString()" />
+                                                                }
+                                                            }
+                                                        </Options>
+                                                    </Select>
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EquipmentDetail.EquipmentId"
+                                                                             ShowError="true" />
+                                                </div>
+                                                <div class="col-12 col-md-4 col-lg-3 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.StartTimeLabel</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="equipmentStartTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y H:i"
+                                                           data-enable-time="true"
+                                                           placeholder="@RepairResource.WorkTimeStartLabel" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EquipmentDetail.StartTime"
+                                                                             ShowError="true" />
+                                                </div>
+                                                <div class="col-12 col-md-4 col-lg-3 mb-2 mb-md-0">
+                                                    <label class="form-label mb-1">@RepairResource.EndTimeLabel</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="equipmentEndTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y H:i"
+                                                           data-enable-time="true"
+                                                           placeholder="@RepairResource.WorkTimeEndLabel" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="EquipmentDetail.EndTime"
+                                                                             ShowError="true" />
+                                                </div>
+                                                <div class="col-12 col-md-2 col-lg-2">
+                                                    <label class="form-label mb-1">&nbsp;</label>
+                                                    <button class="btn btn-primary w-100" type="button" @onclick="() => AddEquipment(equipmentId ?? -1)">
+                                                        <i class="bi bi-plus-lg"></i> @Resources.Common.Create
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="mt-3 mb-5">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <h6 class="mb-0 text-secondary">
+                                            <i class="bi bi-list-check me-1"></i> @RepairResource.EquipmentUsageTitle
+                                        </h6>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th class="text-center d-none d-md-table-cell">STT</th>
+                                                    <th class="text-center">@RepairResource.EquipmentNameLabel</th>
+                                                    <th class="text-center d-none d-md-table-cell" style="min-width: 200px;">@RepairResource.StartTimeLabel</th>
+                                                    <th class="text-center d-none d-md-table-cell" style="min-width: 200px;">@RepairResource.EndTimeLabel</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.Note</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @if (repair.Equipments != null && repair.Equipments.Any())
+                                                {
+                                                    @foreach (var repairEquipment in repair.Equipments)
+                                                    {
+                                                        <tr>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @(repair.Equipments.IndexOf(repairEquipment) + 1)
+                                                            </td>
+                                                            <td>
+                                                                <div class="d-flex justify-content-between align-items-start">
+                                                                    <div class="fw-semibold flex-grow-1">@(repairEquipment?.EquipmentName ?? "-")</div>
+                                                                    @if (CanEditUser)
+                                                                    {
+                                                                        <button type="button" class="btn btn-soft-danger btn-sm d-md-none flex-shrink-0 ms-2" @onclick="() => RemoveEquipment(repairEquipment)">
+                                                                            <i class="bi bi-trash"></i>
+                                                                        </button>
+                                                                    }
+                                                                </div>
+                                                                <div class="d-md-none mt-1">
+                                                                    <div class="row gx-2">
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.StartTimeLabel</div>
+                                                                            @if (!CanEditUser)
+                                                                            {
+                                                                                <span>@(repairEquipment.StartTime.HasValue? repairEquipment.StartTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="repairEquipment.StartTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeStartLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"Equipments[{repair.Equipments.IndexOf(repairEquipment)}].StartTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.EndTimeLabel</div>
+                                                                            @if (!CanEditUser)
+                                                                            {
+                                                                                <span>@(repairEquipment.EndTime.HasValue? repairEquipment.EndTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="repairEquipment.EndTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeEndLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"Equipments[{repair.Equipments.IndexOf(repairEquipment)}].EndTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="text-muted small mt-1">@RepairResource.Note</div>
+                                                                    @if (!CanEditUser)
+                                                                    {
+                                                                        <span>@(repairEquipment.Note ?? "-")</span>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <InputText @bind-Value="repairEquipment.Note"
+                                                                                   class="form-control form-control-sm"
+                                                                                   placeholder="@RepairResource.Note" />
+                                                                    }
+                                                                </div>
+                                                            </td>
+                                                            <td class="text-center time-col d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(repairEquipment.StartTime.HasValue? repairEquipment.StartTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="repairEquipment.StartTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectStartTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Equipments[{repair.Equipments.IndexOf(repairEquipment)}].StartTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center time-col d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(repairEquipment.EndTime.HasValue? repairEquipment.EndTime.Value.ToString("dd/MM/yyyy HH:mm") : "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="repairEquipment.EndTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectEndTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Equipments[{repair.Equipments.IndexOf(repairEquipment)}].EndTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @if (!CanEditUser)
+                                                                {
+                                                                    <span>@(repairEquipment.Note ?? "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <InputText @bind-Value="repairEquipment.Note"
+                                                                               class="form-control form-control-sm"
+                                                                               placeholder="@RepairResource.Note"
+                                                                               style="min-width: 150px;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Equipments[{repair.Equipments.IndexOf(repairEquipment)}].Note")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="d-none d-md-table-cell">
+                                                                @if (CanEditUser)
+                                                                {
+                                                                    <button type="button" class="btn btn-soft-danger btn-sm" @onclick="() => RemoveEquipment(repairEquipment)">
+                                                                        <i class="bi bi-trash"></i>
+                                                                    </button>
+                                                                }
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <tr>
+                                                        <td colspan="6" class="text-center text-muted">
+                                                            @RepairResource.NoEquipmentAdded
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+                </SectionCard>
+                @if (!IsUser) // NẾU LÀ USER THÌ ẨN PHẦN NÀY, CÒN LẠI THÌ THẤY HẾT
+                {
+                    <SectionCard Title="@RepairResource.VehicleUsageTitle" ColorClass="section-repair" IconClass="bi bi-speedometer2" InitialCollapsed="@(!IsDriver)">
+                        <div class="col-12 mt-2">
+                            @if (CanEditDriver)
+                            {
+                                <div class="rounded-3 p-3 mb-3"
+                                     style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                         @onclick="() => showAddVehicleForm = !showAddVehicleForm">
+                                        <h6 class="mb-0 text-primary">
+                                            <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterUsedVehicle
+                                        </h6>
+                                        <i class="bi @(showAddVehicleForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                    </div>
+                                    <div class="row gx-2 align-items-end mobile-add-form @(showAddVehicleForm ? "show" : "")" id="addVerhicleRow">
+                                        <div class="col-12 col-md-6 mb-2 mb-md-0">
+                                            <Select @bind-Value="vehicleId" PlaceHolder="@RepairResource.SelectVehiclePlaceholder" CustomClass="form-select mb-0" ShowSearch="true">
+                                                <Options>
+                                                    <SelectOption Text="@RepairResource.SelectVehicleOption" Value="-1" />
+                                                    @if (vehicles != null)
+                                                    {
+                                                        @foreach (var vh in vehicles)
+                                                        {
+                                                            <SelectOption Text="@($"{vh.Code} - {vh.Name}")" Value="@vh.Id.ToString()" />
+                                                        }
+                                                    }
+                                                </Options>
+                                            </Select>
+                                        </div>
+                                        <div class="col-12 col-md-4">
+                                            <button class="btn btn-primary" type="button" @onclick="() => AddVehicle(vehicleId ?? -1)">
+                                                <i class="bi bi-plus-lg"></i> @Resources.RepairResource.AddDestination
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="mt-3 mb-5">
+                            <div class="d-flex align-items-center mb-2">
+                                <h6 class="mb-0 text-secondary">
+                                    <i class="bi bi-list-check me-1"></i> @RepairResource.UsedVehicleList
+                                </h6>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-center d-none d-md-table-cell">@RepairResource.VehicleNameLabel</th>
+                                            <th class="text-center">@RepairResource.LocationStartEnd</th>
+                                            <th class="text-center">@RepairResource.VehicleCurrentOdoLabel</th>
+                                            <th class="text-center d-none d-md-table-cell">@RepairResource.Note</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (repair.Vehicles != null && repair.Vehicles.Any())
+                                        {
+                                            @foreach (var vehicleGroup in repair.Vehicles.GroupBy(v => v.VehicleId))
+                                            {
+                                                var groupRows = vehicleGroup.OrderBy(v => v.Order).ToList();
+                                                var firstRow = groupRows[0];
+                                                var firstGlobalIndex = repair.Vehicles.IndexOf(firstRow);
+
+                                                <!-- Điểm xuất phát -->
+                                                <tr class="table-light">
+                                                    <td class="fw-semibold d-none d-md-table-cell">
+                                                        @(firstRow.VehicleName ?? "-")
+                                                    </td>
+                                                    <td>
+                                                        <div class="d-md-none fw-semibold mb-1">@(firstRow.VehicleName ?? "-")</div>
+                                                        <div class="d-flex flex-column flex-md-row align-items-md-center gap-1 gap-md-2">
+                                                            <span class="small text-nowrap text-muted d-none d-md-inline" style="width: 115px; flex-shrink: 0;">@RepairResource.VehicleStartLocationLabel</span>
+                                                            <span class="small text-nowrap text-muted d-md-none">@RepairResource.VehicleStartLocationLabel</span>
+                                                            @if (!CanEditDriver)
+                                                            {
+                                                                <span>@(firstRow.StartLocation ?? "-")</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <InputText @bind-Value="firstRow.StartLocation"
+                                                                           class="form-control form-control-sm"
+                                                                           placeholder="@RepairResource.VehicleStartLocationPlaceholder"
+                                                                           style="width: 100%;" />
+                                                            }
+                                                        </div>
+
+
+                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                 PropertyName="@($"Vehicles[{firstGlobalIndex}].StartLocation")"
+                                                                                 ShowError="true" />
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span>@(firstRow.StartOdo.HasValue ? $"{firstRow.StartOdo.Value:N0}" : "-")</span>
+                                                    </td>
+                                                    <td class="d-none d-md-table-cell"></td>
+                                                    <td></td>
+                                                </tr>
+
+                                                <!-- Các Điểm đến -->
+                                                @for (int ri = 0; ri < groupRows.Count; ri++)
+                                                {
+                                                    var row = groupRows[ri];
+                                                    var globalIndex = repair.Vehicles.IndexOf(row);
+                                                    var destNumber = ri + 1;
+
+                                                    <tr>
+                                                        <td class="d-none d-md-table-cell"></td>
+                                                        <td>
+                                                            <div class="d-flex flex-column flex-md-row align-items-md-center gap-1 gap-md-2">
+                                                                <span class="small text-nowrap text-muted d-none d-md-inline" style="width: 115px; flex-shrink: 0;">@RepairResource.EndLocation @(destNumber)</span>
+                                                                <span class="small text-nowrap text-muted d-md-none">@RepairResource.EndLocation @(destNumber)</span>
+                                                                @if (!CanEditDriver)
+                                                                {
+                                                                    <span>@(row.EndLocation ?? "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <InputText @bind-Value="row.EndLocation"
+                                                                               class="form-control form-control-sm"
+                                                                               placeholder="@RepairResource.VehicleEndLocationPlaceholder"
+                                                                               style="width: 100%;" />
+                                                                }
+                                                            </div>
+                                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                     PropertyName="@($"Vehicles[{globalIndex}].EndLocation")"
+                                                                                     ShowError="true" />
+                                                            <div class="d-md-none text-muted small mt-1">
+                                                                @RepairResource.Note:
+                                                                @if (!CanEditDriver)
+                                                                {
+                                                                    <span>@(row.Note ?? "-")</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <InputText @bind-Value="row.Note"
+                                                                               class="form-control form-control-sm mt-1"
+                                                                               placeholder="@RepairResource.Note" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"Vehicles[{globalIndex}].Note")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </div>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            @if (!CanEditDriver)
+                                                            {
+                                                                <span>@(row.CurrentOdo.HasValue ? $"{row.CurrentOdo.Value:N0} km" : "-")</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <InputNumber @bind-Value="row.CurrentOdo"
+                                                                             class="form-control form-control-sm"
+                                                                             placeholder="@RepairResource.VehicleCurrentOdoPlaceholder" />
+                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                         PropertyName="@($"Vehicles[{globalIndex}].CurrentOdo")"
+                                                                                         ShowError="true" />
+                                                            }
+                                                        </td>
+                                                        <td class="text-center d-none d-md-table-cell">
+                                                            @if (!CanEditDriver)
+                                                            {
+                                                                <span>@(row.Note ?? "-")</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <InputText @bind-Value="row.Note"
+                                                                           class="form-control form-control-sm"
+                                                                           placeholder="@RepairResource.Note"
+                                                                           style="min-width: 130px;" />
+                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                         PropertyName="@($"Vehicles[{globalIndex}].Note")"
+                                                                                         ShowError="true" />
+                                                            }
+                                                        </td>
+                                                        <td class="text-center">
+                                                            @if (CanEditDriver)
+                                                            {
+                                                                <button type="button" class="btn btn-soft-danger btn-sm" @onclick="() => RemoveVehicle(row)">
+                                                                    <i class="bi bi-trash"></i>
+                                                                </button>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted">
+                                                    @RepairResource.NoVehicleAdded
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </SectionCard>
+                }
+                @if (IsTechnicalStaff || IsManagerOrLeader)
+                {
+                    <!-- Kỹ thuật viên cập nhật Lưu lượng và thời gian phát sinh -->
+                    <fieldset>
+                        <SectionCard Title="@RepairResource.UpdateFlowRate" ColorClass="section-info" IconClass="bi bi-droplet-fill" InitialCollapsed="@(!IsTechnicalStaff)">
+                            <div class="row">
+                                <div class="col-12 col-md-6 col-lg-3 px-1">
+                                    <div class="mb-3">
+                                        <label class="form-label">@Resources.RepairResource.FlowRate</label>
+                                        @if (CanEditStaff)
+                                        {
+                                            <InputNumber @bind-Value="repair.FlowRate"
+                                                         class="@ValidationService.GetValidationCssClass(validationResult, "FlowRate", "form-control required")"
+                                                         step="0.01"
+                                                         min="0.01" />
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="@(nameof(repair.FlowRate))"
+                                                                     ShowError="true" />
+                                        }
+                                        else
+                                        {
+                                            <BootstrapLabel class="text-primary"
+                                                            Value='@(repair.FlowRate?.ToString() ?? "---")' />
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6 col-lg-3 px-1">
+                                    <div class="mb-3">
+                                        <label class="form-label">@Resources.RepairResource.IncidentTime</label>
+                                        @if (CanEditStaff)
+                                        {
+                                            <input type="text" class="@ValidationService.GetValidationCssClass(validationResult, "IncidentTime", "form-control required")"
+                                                   @bind="repair.IncidentTime"
+                                                   @bind:after="OnRepairDateChanged"
+                                                   data-provider="flatpickr"
+                                                   @bind:format="dd/MM/yyyy"
+                                                   data-date-format="d/m/Y">
+
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="@(nameof(repair.IncidentTime))"
+                                                                     ShowError="true" />
+                                        }
+                                        else
+                                        {
+                                            <BootstrapLabel class="text-primary"
+                                                            Value='@(repair.IncidentTime?.ToString("dd/MM/yyyy") ?? "---")' />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </SectionCard>
+                    </fieldset>
+                }
+                @if (IsManagerOrLeader)
+                {
+                    <!-- Xác nhận phiếu sửa chữa -->
+                    <fieldset>
+                        <SectionCard Title="@RepairResource.ConfirmWorkOder" ColorClass="section-complete" IconClass="bi bi-clipboard2-check-fill">
+                            <!-- Quản lý Khu vực cúp nước -->
+                            <div class="d-flex align-items-center mb-3 mt-1">
+                                <h5 class="mb-0 flex-shrink-0 ">
+                                    @RepairResource.WaterCutAreaTitle
+                                </h5>
+                                <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                            </div>
+                            <fieldset>
+                                @if (CanEditLeader)
+                                {
+                                    <div class="rounded-3 p-3 mb-3"
+                                         style="border: 1px solid #9ec5fe; background-color: #f4f9ff;">
+                                        <div class="d-flex align-items-center justify-content-between mb-2 mobile-toggle-header"
+                                             @onclick="() => showAddAffectedAreaForm = !showAddAffectedAreaForm">
+                                            <h6 class="mb-0 text-primary">
+                                                <i class="bi bi-plus-circle me-1"></i> @RepairResource.EnterWaterCutArea
+                                            </h6>
+                                            <i class="bi @(showAddAffectedAreaForm ? "bi-chevron-up" : "bi-chevron-down") d-md-none text-primary"></i>
+                                        </div>
+
+                                        <div class="row mobile-add-form @(showAddAffectedAreaForm ? "show" : "")" id="addAffectedAreaRow">
+                                          <div class="d-flex align-items-center mb-3 mt-1">
+                                            <div class="form-check me-3">
+                                                <input class="form-check-input" type="radio" name="affectedAreaMode"
+                                                       checked="@(!isDMAOption)"
+                                                       @onclick="() => SetAffectedAreaMode(false)" />
+                                                <label class="form-check-label">@RepairResource.LocationOption</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" name="affectedAreaMode"
+                                                       checked="@isDMAOption"
+                                                       @onclick="() => SetAffectedAreaMode(true)" />
+                                                <label class="form-check-label">DMA</label>
+                                            </div>
+                                        </div>
+                                            @if (!isDMAOption)
+                                            {
+                                                <div class="col-12 col-lg-2">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">@Resources.RepairResource.DuongPho</label>
+                                                        <SearchableDropdown TItem="DuongPhoModel"
+                                                                            TValue="int?"
+                                                                            Items="@(duongPhos ?? Enumerable.Empty<DuongPhoModel>())"
+                                                                            @bind-Value="@duongPhoId"
+                                                                            TextSelector="@(d => d.TENDP ?? string.Empty)"
+                                                                            ValueSelector="@(d => (int?)d.Id)"
+                                                                            Placeholder="@RepairResource.SelectStreetRoadPlaceholder"
+                                                                            AllowSearch="true"
+                                                                            ShowSelectAll="true"
+                                                                            CssClass="form-select" />
+                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                 PropertyName="AffectedAreaDetail.DuongPhoId"
+                                                                                 ShowError="true" />
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-lg-2">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">@Resources.RepairResource.KDC</label>
+                                                        <SearchableDropdown TItem="KDCModel"
+                                                                            TValue="int?"
+                                                                            Items="@(kdcs ?? Enumerable.Empty<KDCModel>())"
+                                                                            @bind-Value="@kdcId"
+                                                                            TextSelector="@(k => k.TENKDC ?? string.Empty)"
+                                                                            ValueSelector="@(k => (int?)k.Id)"
+                                                                            Placeholder="@RepairResource.SelectResidentialAreaPlaceholder"
+                                                                            AllowSearch="true"
+                                                                            ShowSelectAll="true"
+                                                                            CssClass="form-select" />
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-lg-2">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">@Resources.RepairResource.PhuongXa</label>
+                                                        <SearchableDropdown TItem="PhuongXaModel"
+                                                                            TValue="int?"
+                                                                            Items="@(phuongXas ?? Enumerable.Empty<PhuongXaModel>())"
+                                                                            @bind-Value="@PhuongXaId"
+                                                                            TextSelector="@(p => p.TENPHUONG ?? string.Empty)"
+                                                                            ValueSelector="@(p => (int?)p.Id)"
+                                                                            Placeholder="@RepairResource.SelectWardTitlePlaceholder"
+                                                                            AllowSearch="true"
+                                                                            ShowSelectAll="true"
+                                                                            CssClass="form-select" />
+                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                 PropertyName="AffectedAreaDetail.PhuongXaId"
+                                                                                 ShowError="true" />
+                                                    </div>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="col-12 col-lg-2">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">DMA</label>
+                                                        <SearchableDropdown TItem="DMAModel"
+                                                                            TValue="string"
+                                                                            Items="@(dmas ?? Enumerable.Empty<DMAModel>())"
+                                                                            @bind-Value="@maDMA"
+                                                                            TextSelector="@(d => string.IsNullOrWhiteSpace(d.TENDMA) ? d.MADMA ?? string.Empty : $"{d.MADMA} - {d.TENDMA}")"
+                                                                            ValueSelector="@(d => d.MADMA ?? string.Empty)"
+                                                                            Placeholder="@RepairResource.SelectDMAOption"
+                                                                            AllowSearch="true"
+                                                                            ShowSelectAll="true"
+                                                                            CssClass="form-select" />
+                                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                 PropertyName="AffectedAreaDetail.DmaId"
+                                                                                 ShowError="true" />
+                                                    </div>
+                                                </div>
+                                            }
+                                            <div class="col-12 col-lg-2">
+                                                <div class="mb-3">
+                                                    <label class="form-label">@RepairResource.StartTimeLabelFull</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="affectedAreaStartTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y"
+                                                           data-enable-time
+                                                           readonly="readonly"
+                                                           placeholder="@RepairResource.SelectStartTimePlaceholder"
+                                                           style="width: 100%;" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="AffectedAreaDetail.StartTime"
+                                                                             ShowError="true" />
+                                                </div>
+                                            </div>
+                                            <div class="col-12 col-lg-2">
+                                                <div class="mb-3">
+                                                    <label class="form-label">@RepairResource.EndTimeLabelFull</label>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm flatpickr-input"
+                                                           data-provider="flatpickr"
+                                                           @bind="affectedAreaEndTime"
+                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                           data-date-format="d/m/Y"
+                                                           data-enable-time
+                                                           readonly="readonly"
+                                                           placeholder="@RepairResource.SelectEndTimePlaceholder"
+                                                           style="width: 100%;" />
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="AffectedAreaDetail.EndTime"
+                                                                             ShowError="true" />
+                                                </div>
+                                            </div>
+                                            <div class="col-12 col-lg-1">
+                                                <div class="mb-3">
+                                                    <label class="form-label">@RepairResource.Scope</label>
+                                                    <Select @bind-Value="scopeId">
+                                                        <Options>
+                                                            <SelectOption Text="@RepairResource.ScopePlaceholder" Value="" />
+                                                            @foreach (var item in Enum.GetValues(typeof(ScopeEnum)))
+                                                            {
+                                                                <SelectOption Text="@(((ScopeEnum)item).GetDescription())" Value="@(((int)item).ToString())" />
+                                                            }
+                                                        </Options>
+                                                    </Select>
+                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                             PropertyName="AffectedAreaDetail.ScopeId"
+                                                                             ShowError="true" />
+                                                </div>
+                                            </div>
+                                            <div class="col-12 col-lg-1 px-1">
+                                                <div class="mb-3">
+                                                    <label class="form-label">&nbsp;</label>
+                                                    <button class="btn btn-primary w-100 text-nowrap overflow-hidden text-truncate" type="button" @onclick="() => AddAffectedArea()">
+                                                        <i class="bi bi-plus-lg"></i> @Resources.Common.Create
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="mt-3 mb-3">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <h6 class="mb-0 text-secondary">
+                                            <i class="bi bi-list-check me-1"></i> @RepairResource.WaterCutAreaList
+                                        </h6>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th class="text-center d-none d-md-table-cell">STT</th>
+                                                    <th class="text-center">@RepairResource.StreetResidentialAreaHeader</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.PhuongXa</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.StartTimeLabelFull</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.EndTimeLabelFull</th>
+                                                    <th class="text-center d-none d-md-table-cell">@RepairResource.Scope</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @if (repair?.AffectedAreas != null && repair.AffectedAreas.Any())
+                                                {
+                                                    @foreach (var affectedArea in repair.AffectedAreas)
+                                                    {
+                                                        var areaIndex = repair.AffectedAreas.IndexOf(affectedArea);
+                                                        affectedArea.Location ??= new LocationModel();
+                                                        <tr>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @(areaIndex + 1)
+                                                            </td>
+                                                            <td>
+                                                                @{
+                                                                    var resolvedTenDma = affectedArea.DMA?.TENDMA
+                                                                    ?? dmas?.FirstOrDefault(d => string.Equals(d.MADMA?.Trim(), (affectedArea.MADMA ?? affectedArea.DMA?.MADMA)?.Trim(), StringComparison.OrdinalIgnoreCase))?.TENDMA;
+                                                                    var displayDma = resolvedTenDma ?? affectedArea.MADMA ?? affectedArea.DMA?.MADMA;
+                                                                }
+                                                                <div class="d-flex justify-content-between align-items-start">
+                                                                    <div class="flex-grow-1">
+                                                                        @if (!string.IsNullOrWhiteSpace(displayDma))
+                                                                        {
+                                                                            <div class="fw-semibold">
+                                                                                @RepairResource.DMAPrefix @displayDma
+                                                                            </div>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            if (!string.IsNullOrWhiteSpace(affectedArea.Location.TEN_DP))
+                                                                            {
+                                                                                <div class="fw-semibold">
+                                                                                    @RepairResource.StreetLabel @(affectedArea.Location.TEN_DP ?? duongPhos?.FirstOrDefault(k => k.Id == affectedArea.Location.ID_DP)?.TENDP ?? "-")
+                                                                                </div>
+                                                                            }
+                                                                            if (!string.IsNullOrWhiteSpace(affectedArea.Location.TEN_KDC))
+                                                                            {
+                                                                                <div class="fw-semibold">
+                                                                                    @RepairResource.ResidentialAreaLabel @(affectedArea.Location.TEN_KDC ?? kdcs?.FirstOrDefault(k => k.Id == affectedArea.Location.ID_KDC)?.TENKDC ?? "-")
+                                                                                </div>
+                                                                            }
+                                                                        }
+                                                                        @if (!string.IsNullOrWhiteSpace(affectedArea.Location.TEN_PHUONG))
+                                                                        {
+                                                                            <div class="d-md-none small">
+                                                                                <strong>@(affectedArea.Location.TEN_PHUONG ?? phuongXas?.FirstOrDefault(p => p.Id == affectedArea.Location.ID_PHUONG)?.TENPHUONG ?? "-") </strong>
+                                                                            </div>
+                                                                        }
+                                                                    </div>
+                                                                    @if (CanEditLeader)
+                                                                    {
+                                                                        <button type="button" class="btn btn-soft-danger btn-sm d-md-none flex-shrink-0 ms-2" @onclick="() => RemoveAffectedArea(affectedArea)">
+                                                                            <i class="bi bi-trash"></i>
+                                                                        </button>
+                                                                    }
+                                                                </div>
+                                                                <div class="d-md-none mt-1">
+                                                                    <div class="row gx-2">
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.StartTimeLabel</div>
+                                                                            @if (!CanEditLeader)
+                                                                            {
+                                                                                <span>@(affectedArea.StartTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="affectedArea.StartTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeStartLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"AffectedAreas[{areaIndex}].StartTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                        <div class="col-6">
+                                                                            <div class="text-muted small">@RepairResource.EndTimeLabel</div>
+                                                                            @if (!CanEditLeader)
+                                                                            {
+                                                                                <span>@(affectedArea.EndTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <input type="text"
+                                                                                       class="form-control form-control-sm flatpickr-input"
+                                                                                       data-provider="flatpickr"
+                                                                                       @bind="affectedArea.EndTime"
+                                                                                       @bind:format="dd/MM/yyyy HH:mm"
+                                                                                       data-date-format="d/m/Y"
+                                                                                       data-enable-time
+                                                                                       readonly="readonly"
+                                                                                       placeholder="@RepairResource.WorkTimeEndLabel"
+                                                                                       style="width: 100%;" />
+                                                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                                         PropertyName="@($"AffectedAreas[{areaIndex}].EndTime")"
+                                                                                                         ShowError="true" />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="small mt-1">
+                                                                        @RepairResource.Scope: <strong>@(affectedArea.Scope.HasValue ? ((ScopeEnum)affectedArea.Scope.Value).GetDescription() : "-")</strong>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td class=" d-none d-md-table-cell">
+                                                                @(affectedArea.Location.TEN_PHUONG ?? phuongXas?.FirstOrDefault(p => p.Id == affectedArea.Location.ID_PHUONG)?.TENPHUONG ?? "-")
+                                                            </td>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @if (!CanEditLeader)
+                                                                {
+                                                                    @(affectedArea.StartTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="affectedArea.StartTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectStartTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"AffectedAreas[{areaIndex}].StartTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @if (!CanEditLeader)
+                                                                {
+                                                                    @(affectedArea.EndTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text"
+                                                                           class="form-control form-control-sm flatpickr-input"
+                                                                           data-provider="flatpickr"
+                                                                           @bind="affectedArea.EndTime"
+                                                                           @bind:format="dd/MM/yyyy HH:mm"
+                                                                           data-date-format="d/m/Y"
+                                                                           data-enable-time
+                                                                           readonly="readonly"
+                                                                           placeholder="@RepairResource.SelectEndTimePlaceholder"
+                                                                           style="width: 100%;" />
+                                                                    <FluentValidationMessage ValidationResult="@validationResult"
+                                                                                             PropertyName="@($"AffectedAreas[{areaIndex}].EndTime")"
+                                                                                             ShowError="true" />
+                                                                }
+                                                            </td>
+                                                            <td class="text-center d-none d-md-table-cell">
+                                                                @(affectedArea.Scope.HasValue ? ((ScopeEnum)affectedArea.Scope.Value).GetDescription() : "-")
+                                                            </td>
+                                                            <td class="d-none d-md-table-cell">
+                                                                @if (CanEditLeader)
+                                                                {
+                                                                    <button type="button" class="btn btn-soft-danger btn-sm" @onclick="() => RemoveAffectedArea(affectedArea)">
+                                                                        <i class="bi bi-trash"></i>
+                                                                    </button>
+                                                                }
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <tr>
+                                                        <td colspan="@(isDMAOption ? 6 : 7)" class="text-center text-muted">
+                                                            @RepairResource.NoWaterCutArea
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <!-- Thông tin khác như Nguyên nhân, Mức độ -->
+                            <div class="d-flex align-items-center mb-3 mt-1">
+                                <h5 class="mb-0 flex-shrink-0 ">
+                                    @RepairResource.OtherInfoTitle
+                                </h5>
+                                <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                            </div>
+                            <fieldset>
+                                <div class="row">
+                                    <div class="col-12 col-md-6 col-lg-3 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Resources.RepairResource.CauseType</label>
+                                            @if (CanEditLeader)
+                                            {
+                                                <Select @bind-Value="repair.Property.CauseTypeId"
+                                                        class="@ValidationService.GetValidationCssClass(validationResult, "Property.CauseTypeId", "required")">
+                                                    <Options>
+                                                        <SelectOption Text="@($"-- {RepairResource.CauseTypePlaceHolder} --")" Value="" />
+                                                        @foreach (var item in causeTypes ?? new List<CauseTypeModel>())
+                                                        {
+                                                            <SelectOption Text="@item.Name" Value="@item.Id.ToString()" />
+                                                        }
+                                                    </Options>
+                                                </Select>
+                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                         PropertyName="Property.CauseTypeId"
+                                                                         ShowError="true" />
+                                            }
+                                            else
+                                            {
+                                                <BootstrapLabel class="text-primary"
+                                                                Value='@(causeTypes?.FirstOrDefault(c => c.Id == repair.Property.CauseTypeId)?.Name ?? "---")' />
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6 col-lg-3 px-1">
+                                        <div class="mb-3">
+                                            <label class="form-label">@Resources.RepairResource.WorkLevel</label>
+                                            @if (CanEditLeader)
+                                            {
+                                                <Select @bind-Value="repair.WorkLevel"
+                                                        class="@ValidationService.GetValidationCssClass(validationResult, "WorkLevel", "required")">
+                                                    <Options>
+                                                        @foreach (var item in Enum.GetValues(typeof(WorkLevelEnum)))
+                                                        {
+                                                            <SelectOption Text="@(((WorkLevelEnum)item).GetDescription())" Value="@(((int)item).ToString())" />
+                                                        }
+                                                    </Options>
+                                                </Select>
+                                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                                         PropertyName="WorkLevel"
+                                                                         ShowError="true" />
+                                            }
+                                            else
+                                            {
+                                                <BootstrapLabel class="text-primary"
+                                                                Value='@(Enum.IsDefined(typeof(WorkLevelEnum), repair.WorkLevel ?? -1) ? ((WorkLevelEnum)(repair.WorkLevel ?? -1)).GetDescription() : "---")' />
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <!-- Hoàn thành phiếu sửa chữa -->
+                            <div class="d-flex align-items-center mb-3 mt-1">
+                                <h5 class="mb-0 flex-shrink-0 ">
+                                    @RepairResource.ConfirmWorkOder
+                                </h5>
+                                <div class="flex-grow-1 border-bottom ms-3" style="border-bottom-color: gray !important;"></div>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-12 col-md-6 col-lg-3 px-1">
+                                    <div class="d-flex flex-column h-100">
+                                        <div class="mt-auto mb-3">
+                                            <Checkbox @bind-Value="repair.IsCompleted"
+                                                      OnValueChanged="OnCompletedCheckboxChanged"
+                                                      ShowAfterLabel="true"
+                                                      DisplayText="@Resources.RepairResource.CompletedStatus"
+                                                      Size="Size.Medium"
+                                                      IsDisabled="@(repair.AcceptedStatus == true || IsLeader == false || IsPersistedCompleted)" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6 col-lg-3 px-1">
+                                    <div class="mb-3">
+                                        <label class="form-label">@Resources.RepairResource.CompletedDate</label>
+                                        @if (CanEditLeader)
+                                        {
+                                            <input type="text" class="@ValidationService.GetValidationCssClass(validationResult, "CompletedDate", "form-control flatpickr-input active required")"
+                                                   data-provider="flatpickr"
+                                                   @bind="repair.CompletedDate"
+                                                   @bind:format="dd/MM/yyyy"
+                                                   data-date-format="d/m/Y"
+                                                   readonly="readonly">
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="@(nameof(repair.CompletedDate))"
+                                                                     ShowError="true" />
+                                        }
+                                        else
+                                        {
+                                            <BootstrapLabel class="text-primary"
+                                                            Value='@(repair.CompletedDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Nghiệm thu phiếu sửa chữa -->
+                            <div class="row mb-3">
+                                <div class="col-12 col-md-6 col-lg-3 d-flex align-items-center mb-3">
+                                    <Checkbox @bind-Value="repair.IsAccepted"
+                                              OnValueChanged="OnAcceptedCheckboxChanged"
+                                              ShowAfterLabel="true"
+                                              DisplayText="@RepairResource.AcceptedLabel"
+                                              Size="Size.Medium"
+                                              IsDisabled="@(repair.AcceptedStatus == true || IsManager == false)" />
+                                </div>
+
+                                <div class="col-12 col-md-6 col-lg-3 px-1">
+                                    <div class="mb-3">
+                                        <label class="form-label">@Resources.RepairResource.AcceptedDate</label>
+                                        @if (CanEditManager)
+                                        {
+                                            <input type="text" class="@ValidationService.GetValidationCssClass(validationResult, "AcceptedDate", "form-control flatpickr-input active required")"
+                                                   data-provider="flatpickr"
+                                                   @bind="repair.AcceptedDate"
+                                                   @bind:format="dd/MM/yyyy"
+                                                   data-date-format="d/m/Y"
+                                                   readonly="readonly">
+
+                                            <FluentValidationMessage ValidationResult="@validationResult"
+                                                                     PropertyName="@(nameof(repair.AcceptedDate))"
+                                                                     ShowError="true" />
+                                        }
+                                        else
+                                        {
+                                            <BootstrapLabel class="text-primary"
+                                                            Value='@(repair.AcceptedDate?.ToString("dd/MM/yyyy") ?? "---")' />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </SectionCard>
+                    </fieldset>
+                }
+            </div>
+        </div>
+    </EditForm>
+
+    <!-- Modal xem ảnh chi tiết -->
+    <Modal @ref="ModalImagePreview">
+        <ModalDialog Title="@RepairResource.ViewImageDetailTitle" Size="Size.Large">
+            <BodyTemplate>
+                <div class="text-center">
+                    <img src="@_selectedImageUrl" style="max-width: 100%; height: auto;" alt="@RepairResource.ImageDetailAlt" />
+                </div>
+            </BodyTemplate>
+        </ModalDialog>
+    </Modal>
+
+    <style>
+        .repair-processing-form :is(.section-info, .section-repair, .section-complete, .section-check) .section-body {
+            background: inherit;
+        }
+    </style>
+}
+ *@

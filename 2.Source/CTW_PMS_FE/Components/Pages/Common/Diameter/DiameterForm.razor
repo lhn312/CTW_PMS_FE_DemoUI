@@ -1,0 +1,449 @@
+@* @page "/Diameter/create"
+@page "/Diameter/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Components.Components
+@using CTW_PMS_FE.Helper
+@using CTW_PMS_FE.Models.Common
+@using CTW_PMS_FE.Resources
+@using ClosedXML.Excel
+<AppPageTitle Title="@(Id == null ? DiameterResource.PageTitleCreate : DiameterResource.PageTitleEdit)" />
+
+@code {
+    [Inject] private IDiameterService DiameterService { get; set; }
+    [Inject] private IValidationService ValidationService { get; set; }
+
+    [Parameter]
+    public int? Id { get; set; }
+    private DiameterModel Diameter = new();
+    private FluentValidation.Results.ValidationResult validationResult;
+    private Dictionary<string, string> validationErrors = new();
+    private const long MaxImportFileSize = 10 * 1024 * 1024;
+    private static readonly string[] AllowedExcelExtensions = [".xlsx", ".xls"];
+    private string importMessage = string.Empty;
+    private List<string> importErrors = new();
+    private Guid importInputId = Guid.NewGuid();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error(ex.Message);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    protected override async Task LoadData()
+    {
+        if (Id.HasValue)
+        {
+            try
+            {
+                Diameter = await DiameterService.GetByIdAsync(Id.Value);
+                if (Diameter == null)
+                {
+                    await ToastService.Error(DiameterResource.NotFound);
+                    NavigateBack();
+                }
+            }
+            catch (Exception ex)
+            {
+                await ToastService.Error(DiameterResource.LoadError);
+                NavigateBack();
+            }
+        }
+        else
+        {
+            Diameter = new DiameterModel();
+        }
+    }
+
+    private async Task ValidateAndSubmit()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            validationErrors.Clear();
+            
+            // Basic validation
+            if (string.IsNullOrWhiteSpace(Diameter.Name))
+            {
+                validationErrors["Name"] = DiameterResource.NameRequired;
+            }
+
+            if (validationErrors.Any())
+            {
+                StateHasChanged();
+                return;
+            }
+
+            await HandleValidSubmit();
+        }
+        catch (Exception e)
+        {
+            await ToastService.Error(DiameterResource.ProcessingError);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            ApiResult<DiameterModel>? res = null;
+            if (!Id.HasValue)
+            {
+                res = await DiameterService.CreateAsync(Diameter);
+            }
+            else
+            {
+                res = await DiameterService.UpdateAsync(Id.Value, Diameter);
+            }
+            if (res == null || !res.IsSucceeded)
+            {
+                await ToastService.Error(res?.Message ?? DiameterResource.SaveFailed);
+                return;
+            }
+            await ToastService.Success(Id.HasValue
+                ? DiameterResource.SaveSuccessUpdate
+                : DiameterResource.SaveSuccessCreate);
+            NavigateBack();
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error(DiameterResource.SaveError);
+        }
+    }
+
+    private void NavigateBack()
+    {
+        NavigationManager.NavigateTo("/Diameter");
+    }
+
+    private async Task ClearAllDiameters()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            importMessage = string.Empty;
+            importErrors.Clear();
+
+            var items = await DiameterService.GetAllAsync(string.Empty, -1);
+            if (items == null || items.Count == 0)
+            {
+                importMessage = DiameterResource.ImportNoDataToDelete;
+                return;
+            }
+
+            var successCount = 0;
+            foreach (var item in items)
+            {
+                var result = await DiameterService.DeleteAsync(item.Id);
+                if (result?.IsSucceeded == true)
+                {
+                    successCount++;
+                    continue;
+                }
+
+                importErrors.Add(string.Format(
+                    DiameterResource.ImportDeleteItemFailed,
+                    item.Name,
+                    result?.Message ?? DiameterResource.ImportUnknownError));
+            }
+
+            importMessage = string.Format(DiameterResource.ImportDeleteSummary, successCount, items.Count);
+            if (importErrors.Any())
+            {
+                await ToastService.Warning(DiameterResource.ImportDeleteHasErrors);
+            }
+            else
+            {
+                await ToastService.Success(DiameterResource.ImportDeleteAllSuccess);
+            }
+        }
+        catch (Exception)
+        {
+            await ToastService.Error(DiameterResource.ImportDeleteError);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private async Task HandleExcelImport(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            importMessage = string.Empty;
+            importErrors.Clear();
+
+            var file = e.File;
+            if (file == null)
+            {
+                await ToastService.Warning(DiameterResource.ImportSelectFile);
+                return;
+            }
+
+            var extension = Path.GetExtension(file.Name).ToLowerInvariant();
+            if (!AllowedExcelExtensions.Contains(extension))
+            {
+                await ToastService.Warning(DiameterResource.ImportInvalidExtension);
+                return;
+            }
+
+            using var memoryStream = new MemoryStream();
+            await file.OpenReadStream(MaxImportFileSize).CopyToAsync(memoryStream);
+            memoryStream.Position = 0;
+
+            using var workbook = new XLWorkbook(memoryStream);
+            var worksheet = workbook.Worksheets.FirstOrDefault();
+            if (worksheet == null)
+            {
+                await ToastService.Error(DiameterResource.ImportNoWorksheet);
+                return;
+            }
+
+            var firstRow = worksheet.FirstRowUsed();
+            var lastRow = worksheet.LastRowUsed();
+            if (firstRow == null || lastRow == null)
+            {
+                await ToastService.Error(DiameterResource.ImportNoData);
+                return;
+            }
+
+            var headerRow = firstRow;
+            var headerMap = headerRow.CellsUsed()
+                .Select(cell => new
+                {
+                    Key = NormalizeHeader(cell.GetString()),
+                    Column = cell.Address.ColumnNumber
+                })
+                .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+                .GroupBy(x => x.Key)
+                .ToDictionary(g => g.Key, g => g.First().Column);
+
+            int? nameColumn = GetHeaderColumn(headerMap, "NAME", "TEN", "TENDUONGKINH", "TEN_DUONG_KINH", "TEN DUONG KINH");
+
+            var startRow = headerRow.RowNumber();
+            if (nameColumn.HasValue)
+            {
+                startRow += 1;
+            }
+
+            var nameColumnIndex = nameColumn ?? 1;
+            var itemsToCreate = new List<(int Row, DiameterModel Model)>();
+            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (var rowIndex = startRow; rowIndex <= lastRow.RowNumber(); rowIndex++)
+            {
+                var row = worksheet.Row(rowIndex);
+                var name = row.Cell(nameColumnIndex).GetString().Trim();
+
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                if (!seenNames.Add(name))
+                {
+                    importErrors.Add(string.Format(DiameterResource.ImportDuplicateName, rowIndex, name));
+                    continue;
+                }
+
+                itemsToCreate.Add((rowIndex, new DiameterModel
+                {
+                    Name = name
+                }));
+            }
+
+            if (!itemsToCreate.Any())
+            {
+                importMessage = DiameterResource.ImportNoValidData;
+                return;
+            }
+
+            var successCount = 0;
+            foreach (var item in itemsToCreate)
+            {
+                var result = await DiameterService.CreateAsync(item.Model);
+                if (result?.IsSucceeded == true)
+                {
+                    successCount++;
+                    continue;
+                }
+
+                importErrors.Add(string.Format(
+                    DiameterResource.ImportRowFailed,
+                    item.Row,
+                    result?.Message ?? DiameterResource.ImportCreateFailed));
+            }
+
+            importMessage = string.Format(DiameterResource.ImportSuccessSummary, successCount, itemsToCreate.Count);
+            importInputId = Guid.NewGuid();
+
+            if (importErrors.Any())
+            {
+                await ToastService.Warning(DiameterResource.ImportHasErrors);
+            }
+            else
+            {
+                await ToastService.Success(DiameterResource.ImportSuccess);
+            }
+        }
+        catch (Exception)
+        {
+            await ToastService.Error(DiameterResource.ImportError);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private static int? GetHeaderColumn(Dictionary<string, int> headerMap, params string[] candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            var key = NormalizeHeader(candidate);
+            if (headerMap.TryGetValue(key, out var column))
+            {
+                return column;
+            }
+        }
+
+        return null;
+    }
+
+    private static string NormalizeHeader(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return value.UnSign()
+            .ToUpperInvariant()
+            .Replace(" ", string.Empty)
+            .Replace("_", string.Empty)
+            .Replace("-", string.Empty);
+    }
+}
+
+<PageHeader Title="@(Id == null ? DiameterResource.PageTitleCreate : DiameterResource.PageTitleEdit)"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem> {
+                new(DiameterResource.BreadcrumbManage, "/Diameter"),
+                new(Id == null ? DiameterResource.BreadcrumbCreate : DiameterResource.BreadcrumbEdit)
+            })">
+    <ActionButtons>
+        <a href="/Diameter" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> @Resources.Common.Back
+        </a>
+    </ActionButtons>
+</PageHeader>
+
+@if (Diameter == null)
+{
+    <div class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">@Resources.Common.Loading</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h4 class="mb-0">
+                        <i class="ri-file-list-3-line align-middle me-1 text-muted"></i>
+                        @DiameterResource.InfoTitle
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <label class="form-label">@DiameterResource.ImportTitle</label>
+                            <div class="d-flex gap-2">
+                                <InputFile @key="importInputId"
+                                           OnChange="HandleExcelImport"
+                                           accept=".xlsx,.xls"
+                                           class="form-control" />
+                                <button type="button" class="btn btn-outline-danger" @onclick="ClearAllDiameters">
+                                    <i class="bi bi-trash"></i> @DiameterResource.ImportClearAllButton
+                                </button>
+                            </div>
+                            <div class="form-text">
+                                @DiameterResource.ImportHelpText
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(importMessage))
+                            {
+                                <div class="alert alert-info mt-2 mb-0">@importMessage</div>
+                            }
+                            @if (importErrors.Any())
+                            {
+                                <div class="alert alert-danger mt-2 mb-0">
+                                    <div>Chi tiết lỗi:</div>
+                                    <ul class="mb-0">
+                                        @foreach (var error in importErrors)
+                                        {
+                                            <li>@error</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <EditForm Model="@Diameter" OnValidSubmit="HandleValidSubmit">
+                        <div class="row">
+                            <div class="col-md-10 mx-auto">
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <label for="name" class="form-label">@DiameterResource.NameLabel <span class="text-danger">*</span></label>
+                                        <InputText id="name"
+                                                   class="@($"form-control {(validationErrors.ContainsKey("Name") ? "is-invalid" : "")}")"
+                                                   @bind-Value="Diameter.Name"
+                                                   placeholder="@DiameterResource.NamePlaceholder" />
+                                        @if (validationErrors.ContainsKey("Name"))
+                                        {
+                                            <div class="invalid-feedback">@validationErrors["Name"]</div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col text-center">
+                                        <button type="button" class="btn btn-primary" @onclick="ValidateAndSubmit">
+                                            <i class="bi bi-save"></i> @Resources.Common.Save
+                                        </button>
+                                        <button type="button" class="btn btn-secondary" @onclick="NavigateBack">
+                                            <i class="bi bi-x-circle"></i> @Resources.Common.Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+
+
+
+ *@

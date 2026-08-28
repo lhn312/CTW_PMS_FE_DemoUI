@@ -1,0 +1,90 @@
+// Section Cards Component
+// ======================
+
+// Variables
+$section-border-radius: 8px;
+$section-border-width: 4px;
+$section-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+$section-header-padding: 12px 16px;
+$section-body-padding: 16px;
+
+// Color definitions
+$section-colors: (
+    'info': (
+        border: #3B82F6,
+        bg-start: #EBF5FF,
+        header-bg: #DBEAFE,
+        header-color: #1E40AF
+    ),
+    'check': (
+        border: #10B981,
+        bg-start: #ECFDF5,
+        header-bg: #D1FAE5,
+        header-color: #065F46
+    ),
+    'repair': (
+        border: #F97316,
+        bg-start: #FFF7ED,
+        header-bg: #FFEDD5,
+        header-color: #9A3412
+    ),
+    'resource': (
+        border: #8B5CF6,
+        bg-start: #F5F3FF,
+        header-bg: #EDE9FE,
+        header-color: #5B21B6
+    ),
+    'complete': (
+        border: #6B7280,
+        bg-start: #F9FAFB,
+        header-bg: #F3F4F6,
+        header-color: #374151
+    )
+);
+
+// Base card style
+.section-card {
+    border-radius: $section-border-radius;
+    border-left: $section-border-width solid;
+    box-shadow: $section-shadow;
+    overflow: hidden;
+}
+
+.section-header {
+    padding: $section-header-padding;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    
+    .section-title {
+        flex: 1;
+        margin-bottom: 0px !important
+    }
+    
+    .btn-link {
+        text-decoration: none;
+        
+        &:hover {
+            opacity: 0.8;
+        }
+    }
+}
+
+.section-body {
+    padding: $section-body-padding;
+    background: white;
+}
+
+// Generate color variants
+@each $name, $colors in $section-colors {
+    .section-#{$name} {
+        border-left-color: map-get($colors, border);
+        background: linear-gradient(to right, map-get($colors, bg-start), white);
+        
+        .section-header {
+            background: map-get($colors, header-bg);
+            color: map-get($colors, header-color);
+        }
+    }
+}

@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions" xml:space="preserve">
+    <value>Thao tác</value>
+  </data>
+  <data name="BreadcrumbCreate" xml:space="preserve">
+    <value>Tạo mới</value>
+  </data>
+  <data name="BreadcrumbEdit" xml:space="preserve">
+    <value>Chỉnh sửa</value>
+  </data>
+  <data name="BreadcrumbManage" xml:space="preserve">
+    <value>Quản lý Đường kính</value>
+  </data>
+  <data name="DeleteConfirm" xml:space="preserve">
+    <value>Bạn có chắc chắn muốn xóa đường kính này không?</value>
+  </data>
+  <data name="DeleteErrorAlert" xml:space="preserve">
+    <value>Đã xảy ra lỗi khi xóa đường kính.</value>
+  </data>
+  <data name="DeleteFailed" xml:space="preserve">
+    <value>Không thể xóa đường kính</value>
+  </data>
+  <data name="DeleteSuccess" xml:space="preserve">
+    <value>Xóa đường kính thành công</value>
+  </data>
+  <data name="ImportClearAllButton" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="ImportCreateFailed" xml:space="preserve">
+    <value>Không thể tạo đường kính</value>
+  </data>
+  <data name="ImportDeleteAllSuccess" xml:space="preserve">
+    <value>Đã xóa toàn bộ đường kính.</value>
+  </data>
+  <data name="ImportDeleteError" xml:space="preserve">
+    <value>Đã xảy ra lỗi khi xóa đường kính.</value>
+  </data>
+  <data name="ImportDeleteHasErrors" xml:space="preserve">
+    <value>Xóa có lỗi, vui lòng xem chi tiết.</value>
+  </data>
+  <data name="ImportDeleteItemFailed" xml:space="preserve">
+    <value>Không thể xóa '{0}': {1}.</value>
+  </data>
+  <data name="ImportDeleteSummary" xml:space="preserve">
+    <value>Đã xóa {0}/{1} đường kính.</value>
+  </data>
+  <data name="ImportDuplicateName" xml:space="preserve">
+    <value>Dòng {0}: Trùng tên đường kính '{1}'.</value>
+  </data>
+  <data name="ImportError" xml:space="preserve">
+    <value>Đã xảy ra lỗi khi import Excel.</value>
+  </data>
+  <data name="ImportHasErrors" xml:space="preserve">
+    <value>Import có lỗi, vui lòng xem chi tiết.</value>
+  </data>
+  <data name="ImportHelpText" xml:space="preserve">
+    <value>File gồm cột: Name/Ten (có thể viết có/không dấu hoặc dấu cách).</value>
+  </data>
+  <data name="ImportInvalidExtension" xml:space="preserve">
+    <value>Chỉ hỗ trợ file Excel .xlsx hoặc .xls.</value>
+  </data>
+  <data name="ImportNoData" xml:space="preserve">
+    <value>File Excel không có dữ liệu.</value>
+  </data>
+  <data name="ImportNoDataToDelete" xml:space="preserve">
+    <value>Không có dữ liệu để xóa.</value>
+  </data>
+  <data name="ImportNoValidData" xml:space="preserve">
+    <value>Không có dữ liệu hợp lệ để import.</value>
+  </data>
+  <data name="ImportNoWorksheet" xml:space="preserve">
+    <value>Không tìm thấy sheet dữ liệu.</value>
+  </data>
+  <data name="ImportRowFailed" xml:space="preserve">
+    <value>Dòng {0}: {1}.</value>
+  </data>
+  <data name="ImportSelectFile" xml:space="preserve">
+    <value>Vui lòng chọn file Excel.</value>
+  </data>
+  <data name="ImportSuccess" xml:space="preserve">
+    <value>Import đường kính thành công.</value>
+  </data>
+  <data name="ImportSuccessSummary" xml:space="preserve">
+    <value>Import thành công {0}/{1} dòng.</value>
+  </data>
+  <data name="ImportTitle" xml:space="preserve">
+    <value>Import Đường kính từ Excel</value>
+  </data>
+  <data name="ImportUnknownError" xml:space="preserve">
+    <value>Lỗi không xác định</value>
+  </data>
+  <data name="InfoTitle" xml:space="preserve">
+    <value>Thông tin Đường kính</value>
+  </data>
+  <data name="ListTitle" xml:space="preserve">
+    <value>Danh sách Đường kính</value>
+  </data>
+  <data name="LoadError" xml:space="preserve">
+    <value>Lỗi khi tải dữ liệu đường kính</value>
+  </data>
+  <data name="NameLabel" xml:space="preserve">
+    <value>Tên đường kính</value>
+  </data>
+  <data name="NamePlaceholder" xml:space="preserve">
+    <value>Nhập tên đường kính</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Tên đường kính không được để trống</value>
+  </data>
+  <data name="NoData" xml:space="preserve">
+    <value>Không tìm thấy đường kính nào</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Không tìm thấy đường kính</value>
+  </data>
+  <data name="PageTitleCreate" xml:space="preserve">
+    <value>Tạo mới Đường kính</value>
+  </data>
+  <data name="PageTitleEdit" xml:space="preserve">
+    <value>Chỉnh sửa Đường kính</value>
+  </data>
+  <data name="PageTitleList" xml:space="preserve">
+    <value>Quản lý Đường kính</value>
+  </data>
+  <data name="ProcessingError" xml:space="preserve">
+    <value>Đã xảy ra lỗi khi xử lý</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>Đã xảy ra lỗi khi lưu đường kính</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Không thể lưu đường kính</value>
+  </data>
+  <data name="SaveSuccessCreate" xml:space="preserve">
+    <value>Tạo mới đường kính thành công</value>
+  </data>
+  <data name="SaveSuccessUpdate" xml:space="preserve">
+    <value>Cập nhật đường kính thành công</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Tìm kiếm theo tên đường kính...</value>
+  </data>
+  <data name="TableIndexHeader" xml:space="preserve">
+    <value>STT</value>
+  </data>
+  <data name="TableNameHeader" xml:space="preserve">
+    <value>Tên đường kính</value>
+  </data>
+</root>

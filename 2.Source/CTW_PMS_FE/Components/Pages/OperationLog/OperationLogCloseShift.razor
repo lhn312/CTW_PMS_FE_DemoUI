@@ -1,0 +1,63 @@
+@page "/operation-log/{FormTemplateId:int}/close-shift/{ShiftId:int}/{DateString}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.OperationLog
+@inject IFormTemplateService FormTemplateService
+@inject IOperationLogService OperationLogService
+@inject IShiftAssignmentService ShiftAssignmentService
+@inject IUserService UserService
+@inject NavigationManager Navigation
+
+<PageTitle>Chốt ca - FMS</PageTitle>
+
+<PageHeader Title="@($"Chốt ca {ShiftCode} — {LogDate:dd/MM/yyyy}")" />
+
+@if (IsLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="text-muted mt-3">Đang tải...</p>
+    </div>
+}
+else if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="alert alert-danger">@ErrorMessage</div>
+}
+else
+{
+    <div class="mb-3">
+        <span class="badge bg-primary-subtle text-primary">@TemplateName</span>
+        <span class="badge bg-light text-dark">Ca @ShiftCode</span>
+        <span class="badge bg-light text-dark">@LogDate.ToString("dd/MM/yyyy")</span>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success">@Success</div>
+    }
+
+    <div class="card">
+        <div class="card-header bg-white"><i class="ri-lock-line me-1"></i>Xác nhận chốt ca</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Diễn biến trong ca</label>
+                <textarea class="form-control" rows="4" @bind="DienBien"
+                          placeholder="Tóm tắt diễn biến quan trọng trong ca..."></textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nội dung bàn giao ca sau</label>
+                <textarea class="form-control" rows="4" @bind="BanGiao"
+                          placeholder="Công việc cần xử lý, lưu ý cho ca kế tiếp..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-end mt-3">
+        <button class="btn btn-secondary me-1" type="button" @onclick="OnBack">
+            <i class="bi bi-x-circle me-1"></i>Hủy
+        </button>
+        <button class="btn btn-success" type="button" @onclick="OnConfirm">
+            <i class="ri-lock-line me-1"></i>Xác nhận chốt ca
+        </button>
+    </div>
+}

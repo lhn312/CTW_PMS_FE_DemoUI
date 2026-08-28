@@ -1,0 +1,385 @@
+@page "/jartest-templates/create"
+@page "/jartest-templates/edit/{Id:int}"
+@inherits BasePageComponent
+@using BootstrapBlazor.Components
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.Field
+@using CTW_PMS_FE.Models.JartestTemplate
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@inject IJartestTemplateService JartestTemplateService
+@inject IPlantService PlantService
+@inject IPlantClusterService PlantClusterService
+@inject IFieldService FieldService
+@inject ILogger<JartestTemplateModel> Logger
+@inject IValidator<JartestTemplateModel> JartestTemplateValidator
+@inject NavigationManager Nav
+
+<PageTitle>@(Id.HasValue ? "Cập nhật biểu mẫu Jartest" : "Thêm mới biểu mẫu Jartest") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật biểu mẫu Jartest" : "Thêm mới biểu mẫu Jartest")" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">Thông tin chung</h4>
+            </div>
+            <div class="card-body">
+                @if (Template == null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else
+                {
+                    <EditForm id="jartest-template-form"
+                              Model="@Template"
+                              OnSubmit="ValidateAndSubmit">
+                        <div class="row">
+                            <div class="col-12">
+                                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                                {
+                                    <Alert Color="Color.Danger"><span>@ErrorMessage</span></Alert>
+                                }
+
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Nhà máy <span class="text-danger">*</span></label>
+                                        @if (Id.HasValue)
+                                        {
+                                            <input class="form-control" value="@Template.PlantName" disabled />
+                                        }
+                                        else
+                                        {
+                                            <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "PlantId") == true ? "is-invalid" : "")}")"
+                                                         @bind-Value="Template.PlantId"
+                                                         @bind-Value:after="OnPlantChanged">
+                                                <option value="0">-- Chọn nhà máy --</option>
+                                                @foreach (var plant in Plants)
+                                                {
+                                                    <option value="@plant.Id">@plant.Name</option>
+                                                }
+                                            </InputSelect>
+                                        }
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.PlantId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Cụm xử lý <span class="text-danger">*</span></label>
+                                        <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "ClusterId") == true ? "is-invalid" : "")}")"
+                                                     @bind-Value="ClusterValue">
+                                            <option value="0">-- Chọn cụm xử lý --</option>
+                                            @foreach (var c in AvailableClusters)
+                                            {
+                                                <option value="@c.Id">@c.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.ClusterId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Thứ tự hiển thị</label>
+                                        <InputNumber TValue="int"
+                                                     class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "DisplayOrder") == true ? "is-invalid" : "")}")"
+                                                     @bind-Value="Template.DisplayOrder" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.DisplayOrder))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã biểu mẫu <span class="text-danger">*</span></label>
+                                        <InputText class="@($"form-control text-uppercase {(validationResult?.Errors.Any(x => x.PropertyName == "Code") == true ? "is-invalid" : "")}")"
+                                                   @bind-Value="Template.Code"
+                                                   maxlength="50"
+                                                   placeholder="Nhập mã biểu mẫu Jartest" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên biểu mẫu <span class="text-danger">*</span></label>
+                                        <InputText class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "Name") == true ? "is-invalid" : "")}")"
+                                                   @bind-Value="Template.Name"
+                                                   maxlength="150"
+                                                   placeholder="Nhập tên biểu mẫu Jartest" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mô tả</label>
+                                        <InputTextArea class="form-control"
+                                                       @bind-Value="Template.Description"
+                                                       rows="3"
+                                                       maxlength="500"
+                                                       placeholder="Nhập mô tả" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Trạng thái</label>
+                                        <div class="form-check form-switch" style="padding-left: 2.5em;">
+                                            <InputCheckbox class="form-check-input"
+                                                           @bind-Value="Template.IsActive" />
+                                            <label class="form-check-label">
+                                                Hoạt động
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </EditForm>
+                }
+            </div>
+
+            @if (Template != null)
+            {
+                <div class="px-3 pb-3">
+                    <div class="card border shadow-none">
+                        <div class="card-body">
+                            <div class="field-section">
+                                <label class="form-label fw-semibold mb-2">
+                                    Danh sách chỉ số (@SelectedFields.Count)
+                                </label>
+
+                                <div class="sortable-chip-container">
+                                    <SortableList OnUpdate="@OnFieldsReordered">
+                                        @foreach (var field in SelectedFields)
+                                        {
+                                            <div class="field-chip" data-tooltip="@GetFieldTooltip(field)">
+                                                <span class="drag-handle">⋮⋮</span>
+                                                <span class="field-chip-text">@field.FieldName</span>
+                                                <button type="button"
+                                                        class="field-chip-remove"
+                                                        @onclick:stopPropagation="true"
+                                                        @onclick="() => RemoveField(field)"
+                                                        aria-label="Xóa">×</button>
+                                            </div>
+                                        }
+                                    </SortableList>
+
+                                    <div class="tag-input-wrapper">
+                                        <input @ref="InputRef"
+                                               class="tag-input"
+                                               type="text"
+                                               autocomplete="off"
+                                               placeholder="@(SelectedFields.Any() ? "" : "Tìm và thêm chỉ số...")"
+                                               @bind="SearchText"
+                                               @bind:event="oninput"
+                                               @onfocus="() => DropdownVisible = true"
+                                               @onblur="() => Task.Delay(200).ContinueWith(_ => InvokeAsync(() => { DropdownVisible = false; StateHasChanged(); }))" />
+                                        @if (DropdownVisible && FilteredFields.Any())
+                                        {
+                                            <div class="tag-input-dropdown">
+                                                @foreach (var field in FilteredFields)
+                                                {
+                                                    <div class="dropdown-item d-flex justify-content-between align-items-center"
+                                                         @onclick:stopPropagation="true"
+                                                         @onclick="() => AddField(field)">
+                                                        <span>@field.Name</span>
+                                                        @if (!string.IsNullOrWhiteSpace(field.Unit))
+                                                        {
+                                                            <small class="text-muted ms-3">@field.Unit</small>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if (Template != null)
+            {
+                <div class="card-footer bg-white d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary" @onclick="NavigateBack">
+                        <i class="bi bi-x-lg"></i> Hủy
+                    </button>
+                    <button type="submit" form="jartest-template-form" class="btn btn-success">
+                        <i class="bi bi-save"></i> Lưu
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .field-section {
+        margin-bottom: 0;
+    }
+
+    .sortable-chip-container {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 48px;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #dee2e6;
+        border-radius: 0.375rem;
+        background-color: white;
+    }
+
+    .sortable-chip-container .sortable-list {
+        display: contents;
+    }
+
+    .tag-input-wrapper {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 150px;
+    }
+
+    .tag-input {
+        border: none;
+        outline: none;
+        background: transparent;
+        width: 100%;
+        padding: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .tag-input::placeholder {
+        color: #6c757d;
+    }
+
+    .tag-input-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        margin-top: 0.25rem;
+        min-width: 300px;
+        max-width: 500px;
+        max-height: 280px;
+        overflow-y: auto;
+        background: white;
+        border: 1px solid #dee2e6;
+        border-radius: 0.375rem;
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        z-index: 1050;
+    }
+
+    .tag-input-dropdown .dropdown-item {
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+        color: #212529;
+        background-color: white;
+        transition: all 0.15s ease-in-out;
+    }
+
+    .tag-input-dropdown .dropdown-item:hover {
+        color: #212529;
+        background-color: #f8f9fa;
+    }
+
+    .field-chip {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem 0.5rem;
+        margin: 0.25rem;
+        background-color: #6c757d;
+        color: white;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+
+    .drag-handle {
+        cursor: grab;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 0.875rem;
+        padding: 0 0.25rem 0 0;
+        user-select: none;
+        transition: color 0.15s ease;
+    }
+
+    .drag-handle:hover {
+        color: rgba(255, 255, 255, 0.9);
+    }
+
+    .drag-handle:active {
+        cursor: grabbing;
+    }
+
+    .field-chip.sortable-ghost {
+        opacity: 0.4;
+    }
+
+    .field-chip.sortable-drag {
+        opacity: 0.8;
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.2);
+    }
+
+    .field-chip[data-tooltip]:hover::before {
+        content: attr(data-tooltip);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        margin-bottom: 8px;
+        padding: 0.5rem 0.75rem;
+        background-color: #212529;
+        color: #ffffff;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        border-radius: 0.25rem;
+        box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.2);
+        z-index: 1060;
+        pointer-events: none;
+    }
+
+    .field-chip[data-tooltip]:hover::after {
+        content: '';
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        margin-bottom: 2px;
+        border: 6px solid transparent;
+        border-top-color: #212529;
+        z-index: 1060;
+        pointer-events: none;
+    }
+
+    .field-chip-text {
+        max-width: 300px;
+        overflow: hidden;
+        text-overflow: text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .field-chip-remove {
+        border: none;
+        background: none;
+        color: white;
+        font-size: 1.25rem;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        opacity: 0.8;
+        transition: opacity 0.15s ease;
+    }
+
+    .field-chip-remove:hover {
+        opacity: 1;
+    }
+
+    .field-chip-remove:focus {
+        outline: 2px solid rgba(255, 255, 255, 0.5);
+        outline-offset: 1px;
+    }
+</style>

@@ -1,0 +1,188 @@
+@page "/operation-log/{FormTemplateId:int}/update/{ShiftId:int}/{RecordTimeString}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.OperationLog
+@using CTW_PMS_FE.Models.Plant
+@inject IFormTemplateService FormTemplateService
+@inject IOperationLogService OperationLogService
+@inject IFieldService FieldService
+@inject IPlantService PlantService
+@inject IUserService UserService
+@inject NavigationManager Navigation
+
+<PageTitle>@($"Cập nhật nhật ký {RecordTime:HH:mm} - FMS")</PageTitle>
+
+<PageHeader Title="@($"Cập nhật nhật ký — mốc {RecordTime:HH:mm}")" />
+
+@if (IsLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="text-muted mt-3">Đang tải biểu mẫu...</p>
+    </div>
+}
+else if (Template is null)
+{
+    <div class="alert alert-warning">Không tìm thấy biểu mẫu vận hành.</div>
+}
+else
+{
+    @if (IsLocked)
+    {
+        <div class="alert alert-warning"><i class="ri-lock-line me-1"></i>Ca đã chốt — chỉ xem, không thể chỉnh sửa.</div>
+    }
+    <div class="row g-2 mb-3">
+        <div class="col-12 d-flex flex-wrap gap-2">
+            <span class="badge bg-primary-subtle text-primary">@Template.Name</span>
+            <span class="badge bg-light text-dark"> @ShiftCode</span>
+            <span class="badge bg-light text-dark">@LogDate.ToString("dd/MM/yyyy")</span>
+            <span class="badge bg-secondary-subtle text-secondary"><i class="ri-time-line me-1"></i>@RecordTime.ToString("HH:mm")</span>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="alert alert-danger">@ErrorMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success">@Success</div>
+    }
+
+    <div class="card border-primary-subtle mb-3">
+        <div class="card-body py-2 px-3 d-flex align-items-center gap-2 flex-wrap">
+            <i class="ri-database-2-line text-primary fs-5"></i>
+            <strong class="small text-uppercase">SCADA</strong>
+            <small class="text-muted">
+                Đồng bộ gần nhất:
+                <strong class="text-dark">@(LastScadaSync?.ToString("dd/MM/yyyy HH:mm") ?? "—")</strong>
+            </small>
+            <button class="btn btn-sm btn-outline-primary ms-auto"
+                    type="button"
+                    disabled="@(IsSyncing || IsLocked)"
+                    @onclick="OnSyncScada">
+                @if (IsSyncing)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                    <span>Đang đồng bộ...</span>
+                }
+                else
+                {
+                    <i class="ri-refresh-line me-1"></i>
+                    <span>Đồng bộ SCADA</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    <div class="d-flex flex-column gap-3">
+        @foreach (var group in GroupedFields)
+        {
+            <div class="border rounded">
+                <div class="border-bottom bg-white px-3 py-2 fw-semibold">
+                    <div class="d-flex align-items-center">
+                        @group.Key
+                        <span class="badge bg-secondary-subtle text-secondary ms-2">@group.Items.Count chỉ số</span>
+                    </div>
+                </div>
+                <div class="p-3 bg-white">
+                        <div class="row g-3">
+                            @foreach (var item in group.Items)
+                            {
+                                <div class="col-md-6">
+                                    <div class="border rounded p-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                                <span class="fw-medium text-truncate">@item.FieldName</span>
+                                                @if (!string.IsNullOrWhiteSpace(item.Unit))
+                                                {
+                                                    <small class="text-muted flex-shrink-0">@item.Unit</small>
+                                                }
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                                                @if (item.JartestId.HasValue)
+                                                {
+                                                    <span class="badge bg-primary-subtle text-primary">
+                                                        <i class="ri-flask-line align-middle me-1"></i>Jartest
+                                                    </span>
+                                                }
+                                                else if (item.IsScada)
+                                                {
+                                                    <span class="badge bg-info-subtle text-info">SCADA</span>
+                                                    @if (item.IsEdited)
+                                                    {
+                                                        <button class="btn btn-sm p-0 text-warning border-0 bg-transparent"
+                                                                type="button"
+                                                                title="Xem lịch sử chỉ số"
+                                                                @onclick="() => OnViewFieldHistory(item)">
+                                                            <i class="ri-history-line"></i>
+                                                        </button>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary-subtle text-secondary">Nhập tay</span>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        @RenderInput(item)
+
+                                        @if (item.JartestId.HasValue)
+                                        {
+                                            <div class="mt-2">
+                                                <small class="text-muted">
+                                                    Nguồn: Phiếu
+                                                    <a href="@($"/jartests/edit/{item.JartestId}")"
+                                                       class="fw-medium text-decoration-none">
+                                                        @item.JartestCode
+                                                    </a>
+                                                    · @item.RecordTime?.ToString("HH:mm")
+                                                </small>
+                                            </div>
+                                        }
+
+                                        @if (item.IsScada)
+                                        {
+                                            <div class="mt-2 d-flex justify-content-between align-items-center">
+                                                <small class="text-muted">
+                                                    @if (!string.IsNullOrEmpty(item.OriginalScadaValue))
+                                                    {
+                                                        <span>Gốc: <strong>@item.OriginalScadaValue</strong></span>
+                                                        @if (item.IsEdited)
+                                                        {
+                                                            <span class="badge bg-warning-subtle text-warning ms-1">đã sửa</span>
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="fst-italic">SCADA chưa đồng bộ</span>
+                                                    }
+                                                </small>
+                                                 <button class="btn btn-sm btn-outline-warning"
+                                                         type="button"
+                                                         disabled="@IsLocked"
+                                                         @onclick="() => OnEditScada(item)">
+                                                    <i class="ri-edit-2-line me-1"></i>Chỉnh sửa SCADA
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="text-end mt-3">
+        <button class="btn btn-secondary me-1" type="button" @onclick="OnBack">
+            <i class="bi bi-x-circle me-1"></i>Hủy
+        </button>
+        <button class="btn btn-primary" type="button" disabled="@IsLocked" @onclick="OnSave">
+            <i class="bi bi-save me-1"></i>Lưu
+        </button>
+    </div>
+}

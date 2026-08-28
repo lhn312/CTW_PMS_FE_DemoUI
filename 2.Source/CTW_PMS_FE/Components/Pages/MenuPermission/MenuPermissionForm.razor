@@ -1,0 +1,460 @@
+@page "/MenuPermission/view/{RoleName}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Components.Components
+@using CTW_PMS_FE.Helper
+@using CTW_PMS_FE.Models.Common
+@using CTW_PMS_FE.Resources
+
+@code {
+    [Parameter] public string? RoleName { get; set; }
+
+    private MenuPermissionModel MenuPermission = new();
+    private List<MenuPermissionDetailModel> DetailPermissions = new();
+    private List<MenuModel> ListMenus = new();
+    private List<RoleModel> ListAllRoles = new();
+
+    private FluentValidation.Results.ValidationResult? validationResult;
+    private Dictionary<string, string> validationErrors = new();
+
+    private bool IsAdminRole => !string.IsNullOrEmpty(RoleName)
+        && RoleName.Equals("Administrators", StringComparison.OrdinalIgnoreCase);
+
+    [Inject] private IMenuPermissionService MenuPermissionService { get; set; } = default!;
+    [Inject] private IMenuService MenuService { get; set; } = default!;
+    [Inject] private IValidationService ValidationService { get; set; } = default!;
+    [Inject] private IValidator<MenuPermissionModel> MenuPermissionValidator { get; set; } = default!;
+    [Inject] private ToastService ToastService { get; set; } = default!;
+    [Inject] private LoadingService LoadingService { get; set; } = default!;
+    [Inject] private NavigationManager NavigationManager { get; set; } = default!;
+    [Inject] private ILogger<MenuPermissionModel> Logger { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            LoadingService.IsLoading = true;
+            await base.OnInitializedAsync();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            await ToastService.Error(ex.Message);
+            Logger.LogError(ex, "Lỗi khi khởi tạo MenuPermissionForm");
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    protected override async Task LoadData()
+    {
+        try
+        {
+            if (!CheckIsRole("Administrators"))
+            {
+                await ToastService.Error(Resources.Auth.NoPermission);
+                NavigateBack();
+                return;
+            }
+
+            var menusTask = MenuService.GetAllAsync();
+            var rolesTask = MenuPermissionService.GetAllRoleAsync();
+            await Task.WhenAll(menusTask, rolesTask);
+
+            ListMenus = menusTask.Result ?? new List<MenuModel>();
+            ListAllRoles = rolesTask.Result ?? new List<RoleModel>();
+
+            if (!string.IsNullOrEmpty(RoleName))
+            {
+                MenuPermission = await MenuPermissionService.GetByRoleAsync(RoleName);
+
+                if (!IsAdminRole && MenuPermission.MenuPermissionDetails.Count == 0)
+                {
+                    MenuPermission = new MenuPermissionModel
+                    {
+                        Id = 0,
+                        RoleId = ListAllRoles.FirstOrDefault(r => r.Name == RoleName)?.Id,
+                        RoleName = RoleName,
+                        MenuPermissionDetails = new List<MenuPermissionDetailModel>()
+                    };
+                }
+
+                DetailPermissions = BuildDetailPermissions(ListMenus, MenuPermission.MenuPermissionDetails);
+            }
+            else
+            {
+                MenuPermission = new MenuPermissionModel();
+                DetailPermissions = BuildDetailPermissions(ListMenus, new List<MenuPermissionDetailModel>());
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi tải dữ liệu phân quyền");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Khởi tạo DetailPermissions từ danh sách quyền hiện có.
+    /// Các menu chưa có quyền nào sẽ bỏ qua cho đến khi user tick checkbox.
+    /// </summary>
+    private List<MenuPermissionDetailModel> BuildDetailPermissions(
+        List<MenuModel> menus,
+        List<MenuPermissionDetailModel> existing)
+    {
+        var result = new List<MenuPermissionDetailModel>();
+        var menuIds = menus.Select(m => m.Id).ToHashSet();
+
+        foreach (var perm in existing)
+        {
+            if (perm.Permissions != (int)MenuPermissionType.None && menuIds.Contains(perm.MenuId))
+            {
+                result.Add(new MenuPermissionDetailModel
+                {
+                    Id = perm.Id,
+                    MenuPermissionId = perm.MenuPermissionId,
+                    MenuId = perm.MenuId,
+                    Permissions = perm.Permissions
+                });
+            }
+        }
+
+        return result;
+    }
+
+    private IEnumerable<(MenuModel Menu, int Level)> GetFlatMenuTree()
+        => MenuTreeHelper.FlattenTree(ListMenus);
+
+    private List<int> GetPermissionsByMenuId(int menuId)
+        => DetailPermissions
+            .Where(p => p.MenuId == menuId && p.Permissions != (int)MenuPermissionType.None)
+            .Select(p => p.Permissions)
+            .ToList();
+
+    private bool HasPermission(int menuId, MenuPermissionType permType)
+    {
+        if (permType == MenuPermissionType.None) return false;
+
+        // Permissions đang được lưu theo dạng bitmask, nên cần kiểm tra "có flag hay không"
+        return DetailPermissions.Any(p =>
+            p.MenuId == menuId &&
+            ((MenuPermissionType)p.Permissions).HasFlag(permType));
+    }
+
+    private bool IsAllSelected(MenuPermissionType permType)
+    {
+        if (ListMenus.Count == 0) return false;
+        return ListMenus.All(menu => HasPermission(menu.Id, permType));
+    }
+
+    private async Task OnPermissionChanged(int menuId, MenuPermissionType permType, bool value)
+    {
+        if (IsAdminRole)
+        {
+            await ToastService.Warning(Resources.MenuItemResource.CannotChangeAdminRole);
+            StateHasChanged();
+            return;
+        }
+
+        var permBit = (int)permType;
+
+        if (value)
+        {
+            // Nếu chưa có permType thì set flag lên một record hiện có (hoặc tạo mới)
+            if (!DetailPermissions.Any(p =>
+                    p.MenuId == menuId &&
+                    ((MenuPermissionType)p.Permissions).HasFlag(permType)))
+            {
+                var item = DetailPermissions.FirstOrDefault(p => p.MenuId == menuId);
+                if (item == null)
+                {
+                    DetailPermissions.Add(new MenuPermissionDetailModel
+                    {
+                        MenuId = menuId,
+                        Permissions = permBit
+                    });
+                }
+                else
+                {
+                    item.Permissions |= permBit;
+                }
+            }
+        }
+        else
+        {
+            // Unset flag permType khỏi mọi record của menuId (tránh phụ thuộc API lưu 1 dòng hay nhiều dòng)
+            var items = DetailPermissions
+                .Where(p => p.MenuId == menuId && ((MenuPermissionType)p.Permissions).HasFlag(permType))
+                .ToList();
+
+            foreach (var item in items)
+            {
+                item.Permissions &= ~permBit;
+            }
+
+            DetailPermissions.RemoveAll(p => p.MenuId == menuId && p.Permissions == (int)MenuPermissionType.None);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task OnSelectAllChanged(MenuPermissionType permType, bool value)
+    {
+        if (IsAdminRole)
+        {
+            await ToastService.Warning(Resources.MenuItemResource.CannotChangeAdminRole);
+            StateHasChanged();
+            return;
+        }
+
+        foreach (var menu in ListMenus)
+            await OnPermissionChanged(menu.Id, permType, value);
+
+        StateHasChanged();
+    }
+
+    private async Task ValidateAndSubmit()
+    {
+        if (IsAdminRole)
+        {
+            await ToastService.Warning(Resources.MenuItemResource.CannotUpdateAdminRole);
+            return;
+        }
+
+        try
+        {
+            LoadingService.IsLoading = true;
+            validationErrors.Clear();
+            validationResult = await MenuPermissionValidator.ValidateAsync(MenuPermission);
+
+            if (!validationResult.IsValid)
+            {
+                foreach (var error in validationResult.Errors)
+                    validationErrors[error.PropertyName] = error.ErrorMessage;
+                StateHasChanged();
+                return;
+            }
+
+            await HandleValidSubmit();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi validate/submit phân quyền");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+        finally
+        {
+            LoadingService.IsLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (IsAdminRole)
+        {
+            await ToastService.Warning(Resources.MenuItemResource.CannotUpdateAdminRole);
+            return;
+        }
+
+        try
+        {
+            MenuPermission.MenuPermissionDetails = DetailPermissions
+                .Where(p => p.Permissions != (int)MenuPermissionType.None)
+                .ToList();
+
+            ApiResult<MenuPermissionModel>? res;
+            if (MenuPermission.Id == 0)
+                res = await MenuPermissionService.CreateAsync(MenuPermission);
+            else
+                res = await MenuPermissionService.UpdateAsync(MenuPermission.Id, MenuPermission);
+
+            if (res == null || !res.IsSucceeded)
+            {
+                await ToastService.Error(res?.Message ?? Resources.MenuItemResource.UpdateDataFailed);
+                return;
+            }
+
+            await ToastService.Success(Resources.MenuItemResource.UpdateDataSuccess);
+            NavigateBack();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lỗi khi lưu phân quyền");
+            await ToastService.Error(Resources.MenuItemResource.Error);
+        }
+    }
+
+    private void NavigateBack() => NavigationManager.NavigateTo("/MenuPermission");
+    private bool CheckIsRole(string role) => UserRoles.Contains(role);
+}
+
+<PageHeader Title="@($"Phân quyền Menu - {RoleName}")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem> {
+                new("Phân quyền Menu", "/MenuPermission"),
+                new(RoleName ?? string.Empty)
+            })">
+    <ActionButtons>
+        <button class="btn btn-secondary" @onclick="NavigateBack">
+            <i class="bi bi-arrow-left"></i> @Resources.Common.Back
+        </button>
+    </ActionButtons>
+</PageHeader>
+
+@if (IsAdminRole)
+{
+    <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <div><strong>Lưu ý:</strong> @Resources.MenuItemResource.AdminRoleWarning</div>
+    </div>
+}
+
+<Card>
+    <BodyTemplate>
+        <EditForm Model="@MenuPermission" OnValidSubmit="HandleValidSubmit">
+
+            @* Tên vai trò *@
+            <div class="card mb-3 border-0 bg-light">
+                <div class="card-body py-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <div>
+                            <label class="form-label text-muted mb-0">@Resources.Common.RoleNameLabel</label>
+                            <h5 class="mb-0 text-primary">@MenuPermission.RoleName</h5>
+                        </div>
+                        @if (MenuPermission.Id > 0)
+                        {
+                            <span class="badge bg-success ms-auto">Đã cấu hình</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark ms-auto">Chưa cấu hình</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @* Bảng phân quyền *@
+            <div class="card border-0">
+                <div class="card-body p-0">
+                    <label class="form-label px-3 pt-3">@Resources.Common.PermissionForMenu</label>
+
+                    @if (!ListMenus.Any())
+                    {
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox" style="font-size:2rem"></i>
+                            <p class="mt-2">Không có menu nào được cấu hình cho phân hệ FMS</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="min-width:200px">Menu</th>
+                                        <th class="text-center" style="width:110px">
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <Checkbox Value="@IsAllSelected(MenuPermissionType.View)"
+                                                          OnValueChanged="@(v => OnSelectAllChanged(MenuPermissionType.View, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                                <span>@Resources.Common.View</span>
+                                            </div>
+                                        </th>
+                                        <th class="text-center" style="width:110px">
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <Checkbox Value="@IsAllSelected(MenuPermissionType.Create)"
+                                                          OnValueChanged="@(v => OnSelectAllChanged(MenuPermissionType.Create, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                                <span>@Resources.Common.CreateNew</span>
+                                            </div>
+                                        </th>
+                                        <th class="text-center" style="width:110px">
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <Checkbox Value="@IsAllSelected(MenuPermissionType.Update)"
+                                                          OnValueChanged="@(v => OnSelectAllChanged(MenuPermissionType.Update, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                                <span>@Resources.Common.Update</span>
+                                            </div>
+                                        </th>
+                                        <th class="text-center" style="width:110px">
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <Checkbox Value="@IsAllSelected(MenuPermissionType.Delete)"
+                                                          OnValueChanged="@(v => OnSelectAllChanged(MenuPermissionType.Delete, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                                <span>@Resources.Common.Delete</span>
+                                            </div>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in GetFlatMenuTree())
+                                    {
+                                        var menu = item.Menu;
+                                        var level = item.Level;
+
+                                        <tr class="@(level == 0 ? "table-light fw-medium" : "")">
+                                            <td>
+                                                @if (level == 0)
+                                                {
+                                                    <span>
+                                                        @if (!string.IsNullOrWhiteSpace(menu.Icon))
+                                                        {
+                                                            <i class="@menu.Icon me-2 text-muted"></i>
+                                                        }
+                                                        @(menu.Text ?? menu.Name)
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="ps-4 text-muted">└ @(menu.Text ?? menu.Name)</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                <Checkbox Value="@HasPermission(menu.Id, MenuPermissionType.View)"
+                                                          OnValueChanged="@(v => OnPermissionChanged(menu.Id, MenuPermissionType.View, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                            </td>
+                                            <td class="text-center">
+                                                <Checkbox Value="@HasPermission(menu.Id, MenuPermissionType.Create)"
+                                                          OnValueChanged="@(v => OnPermissionChanged(menu.Id, MenuPermissionType.Create, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                            </td>
+                                            <td class="text-center">
+                                                <Checkbox Value="@HasPermission(menu.Id, MenuPermissionType.Update)"
+                                                          OnValueChanged="@(v => OnPermissionChanged(menu.Id, MenuPermissionType.Update, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                            </td>
+                                            <td class="text-center">
+                                                <Checkbox Value="@HasPermission(menu.Id, MenuPermissionType.Delete)"
+                                                          OnValueChanged="@(v => OnPermissionChanged(menu.Id, MenuPermissionType.Delete, v))"
+                                                          isdisabled="@IsAdminRole" />
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @* Nút lưu / hủy *@
+            <div class="d-flex justify-content-center gap-3 mt-4">
+                <button type="button" class="btn btn-primary"
+                        @onclick="ValidateAndSubmit"
+                        disabled="@IsAdminRole">
+                    <i class="bi bi-save"></i> @Resources.MenuItemResource.Save
+                </button>
+                <button type="button" class="btn btn-secondary"
+                        @onclick="NavigateBack">
+                    <i class="bi bi-x-circle"></i> @Resources.MenuItemResource.Cancel
+                </button>
+            </div>
+
+        </EditForm>
+    </BodyTemplate>
+</Card>

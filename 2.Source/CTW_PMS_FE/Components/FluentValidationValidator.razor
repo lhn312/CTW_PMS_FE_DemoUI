@@ -1,0 +1,95 @@
+@using FluentValidation
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.AspNetCore.Components
+@implements IDisposable
+
+@inject IServiceProvider ServiceProvider
+
+@code {
+    private ValidationMessageStore _messageStore;
+
+    [CascadingParameter]
+    private EditContext CurrentEditContext { get; set; }
+
+    [Parameter]
+    public IValidator Validator { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (CurrentEditContext == null)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(FluentValidationValidator)} requires a cascading parameter of type {nameof(EditContext)}. " +
+                $"For example, you can use {nameof(FluentValidationValidator)} inside an EditForm.");
+        }
+
+        _messageStore = new ValidationMessageStore(CurrentEditContext);
+
+        CurrentEditContext.OnValidationRequested += HandleValidationRequested;
+        CurrentEditContext.OnFieldChanged += HandleFieldChanged;
+    }
+
+    private async void HandleValidationRequested(object sender, ValidationRequestedEventArgs args)
+    {
+        if (CurrentEditContext == null) return;
+
+        _messageStore.Clear();
+
+        var validator = Validator ?? GetValidatorForModel(CurrentEditContext.Model);
+        if (validator == null) return;
+
+        var context = new ValidationContext<object>(CurrentEditContext.Model);
+        var validationResult = await validator.ValidateAsync(context);
+
+        if (!validationResult.IsValid)
+        {
+            foreach (var error in validationResult.Errors)
+            {
+                var fieldIdentifier = new FieldIdentifier(CurrentEditContext.Model, error.PropertyName);
+                _messageStore.Add(fieldIdentifier, error.ErrorMessage);
+            }
+        }
+
+        CurrentEditContext.NotifyValidationStateChanged();
+    }
+
+    private async void HandleFieldChanged(object sender, FieldChangedEventArgs args)
+    {
+        if (CurrentEditContext == null) return;
+
+        var validator = Validator ?? GetValidatorForModel(CurrentEditContext.Model);
+        if (validator == null) return;
+
+        var fieldName = args.FieldIdentifier.FieldName;
+        var context = new ValidationContext<object>(CurrentEditContext.Model);
+        var validationResult = await validator.ValidateAsync(context);
+
+        _messageStore.Clear(args.FieldIdentifier);
+
+        if (!validationResult.IsValid)
+        {
+            foreach (var error in validationResult.Errors.Where(e => e.PropertyName == fieldName))
+            {
+                _messageStore.Add(args.FieldIdentifier, error.ErrorMessage);
+            }
+        }
+
+        CurrentEditContext.NotifyValidationStateChanged();
+    }
+
+    private IValidator GetValidatorForModel(object model)
+    {
+        var validatorType = typeof(IValidator<>).MakeGenericType(model.GetType());
+        return (IValidator)ServiceProvider.GetService(validatorType);
+    }
+
+    public void Dispose()
+    {
+        if (CurrentEditContext != null)
+        {
+            CurrentEditContext.OnValidationRequested -= HandleValidationRequested;
+            CurrentEditContext.OnFieldChanged -= HandleFieldChanged;
+        }
+    }
+} 

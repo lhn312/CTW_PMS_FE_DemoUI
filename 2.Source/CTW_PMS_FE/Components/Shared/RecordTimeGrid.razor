@@ -1,0 +1,143 @@
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.OperationLog
+
+<div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle mb-0 record-time-grid">
+        <thead>
+            @if (ShowGroupHeader)
+            {
+                <tr>
+                    <th rowspan="2" class="text-center align-middle operation-log-header" style="width:110px">Mốc giờ</th>
+                    @foreach (var group in GroupedValues)
+                    {
+                        <th colspan="@group.Items.Count" class="text-center operation-log-header">
+                            @group.GroupName
+                        </th>
+                    }
+                </tr>
+            }
+            <tr @attributes="@(ShowGroupHeader ? new Dictionary<string, object>() : new Dictionary<string, object> { ["class"] = "" })">
+                @if (!ShowGroupHeader)
+                {
+                    <th class="text-center operation-log-header" style="width:110px">Mốc giờ</th>
+                }
+                @foreach (var item in AllFields)
+                {
+                    <th class="text-center text-nowrap operation-log-header" style="min-width:110px">
+                        <div class="fw-medium">@item.FieldName</div>
+                        <small class="text-white-50 d-block">@(string.IsNullOrWhiteSpace(item.Unit) ? "—" : item.Unit)</small>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (var idx = 0; idx < RecordTimes.Count; idx++)
+            {
+                var rt = RecordTimes[idx];
+                <tr>
+                    <td class="text-center">
+                        <div class="d-flex align-items-center justify-content-center gap-1">
+                            @if (OnUpdateClick.HasDelegate)
+                            {
+                                @if (Locked)
+                                {
+                                    <span class="badge bg-success-subtle text-success" title="Đã hoàn thành">
+                                        <i class="ri-check-line"></i>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-primary p-1 lh-1"
+                                            type="button"
+                                            title="@($"Nhập chỉ số mốc {rt:HH:mm}")"
+                                            @onclick="() => OnUpdateClick.InvokeAsync(rt)">
+                                        <i class="ri-edit-2-line"></i>
+                                    </button>
+                                }
+                            }
+                            <span class="fw-medium">@rt.Hour</span>
+                        </div>
+                    </td>
+                    @foreach (var field in AllFields)
+                    {
+                        var cell = FindValue(field.FieldId, rt);
+                        <td class="text-center">
+                            @if (cell is null || string.IsNullOrWhiteSpace(cell.Value))
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                            else
+                            {
+                                <div>@FormatValue(cell.Value, field.DecimalPlaces ?? 2, field.DataType)</div>
+                                @if (cell.IsScada && cell.ScadaReadAt.HasValue)
+                                {
+                                    <small class="text-muted d-block" title="@($"Đồng bộ lúc {cell.ScadaSyncAtText}")">@cell.ScadaReadAt.Value.ToString("HH:mm")</small>
+                                }
+                                @if (cell.IsEdited)
+                                {
+                                    <small class="text-warning" title="@cell.EditReason"><i class="ri-edit-2-line"></i></small>
+                                }
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OperationLogValueModel> Values { get; set; } = Array.Empty<OperationLogValueModel>();
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public bool ShowGroupHeader { get; set; } = true;
+    [Parameter] public EventCallback<DateTime> OnUpdateClick { get; set; }
+
+    private List<OperationLogValueModel> InShiftValues =>
+        Values.Where(v => v.FieldScope == FieldScope.InShift && v.RecordTime.HasValue).ToList();
+
+    private IReadOnlyList<DateTime> RecordTimes =>
+        InShiftValues
+            .Select(v => v.RecordTime!.Value)
+            .Distinct()
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<OperationLogValueModel> AllFields =>
+        InShiftValues
+            .GroupBy(v => v.FieldId)
+            .Select(g => g.First())
+            .OrderBy(v => v.FieldName)
+            .ToList();
+
+    private IEnumerable<GroupedValue> GroupedValues =>
+        AllFields
+            .GroupBy(v => string.IsNullOrWhiteSpace(v.FieldGroupName) ? "Khác" : v.FieldGroupName)
+            .OrderBy(g => g.Key)
+            .Select(g => new GroupedValue
+            {
+                GroupName = g.Key,
+                Items = g.OrderBy(v => v.FieldName).ToList(),
+            });
+
+    private OperationLogValueModel? FindValue(int fieldId, DateTime rt) =>
+        InShiftValues.FirstOrDefault(v => v.FieldId == fieldId && v.RecordTime == rt);
+
+    private static string FormatValue(string raw, int decimals, FieldDataType type) => type switch
+    {
+        FieldDataType.Boolean => raw switch
+        {
+            "1" or "true" or "True" => "✓",
+            "0" or "false" or "False" => "☐",
+            _ => raw,
+        },
+        _ => decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d)
+            ? d.ToString($"F{decimals}")
+            : raw,
+    };
+
+    private class GroupedValue
+    {
+        public string GroupName { get; set; } = string.Empty;
+        public List<OperationLogValueModel> Items { get; set; } = new();
+    }
+}

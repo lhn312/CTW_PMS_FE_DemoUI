@@ -1,0 +1,5 @@
+.record-time-grid .operation-log-header {
+    background-color: var(--vz-primary) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    color: #fff !important;
+}

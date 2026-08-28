@@ -1,0 +1,160 @@
+@page "/shift-assignments"
+@namespace CTW_PMS_FE.Components.Pages.ShiftAssignment
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.Shift
+@using CTW_PMS_FE.Models.ShiftAssignment
+@inject IShiftAssignmentService AssignmentService
+@inject IShiftService ShiftService
+@inject IPlantService PlantService
+@inject IPlantClusterService ClusterService
+@inject ILogger<ShiftAssignmentList> Logger
+
+<PageTitle>Phân công trực ca - FMS</PageTitle>
+
+<PageHeader Title="Phân công trực ca">
+    <ActionButtons>
+        <InputSelect class="form-select" style="min-width:220px"
+                     @bind-Value="plantId" @bind-Value:after="HandlePlantChanged">
+            @foreach (var plant in plants)
+            {
+                <option value="@plant.Id">@plant.Name</option>
+            }
+        </InputSelect>
+    </ActionButtons>
+</PageHeader>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <!-- Tab + Week navigation -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="PrevWeek" title="Tuần trước">
+                            <i class="ri-arrow-left-s-line"></i>
+                        </button>
+                        <button class="btn btn-sm @(IsCurrentWeek() ? "btn-primary" : "btn-outline-primary")"
+                                @onclick="CurrentWeek">
+                            Tuần hiện tại
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="NextWeek" title="Tuần sau">
+                            <i class="ri-arrow-right-s-line"></i>
+                        </button>
+                        <span class="text-muted small ms-1">
+                            <i class="ri-calendar-line me-1"></i>@GetWeekRangeLabel()
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-2 p-md-3">
+                @if (shifts == null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else if (!shifts.Any())
+                {
+                    <div class="text-center py-5 text-muted">
+                        <i class="ri-calendar-close-line fs-2 d-block mb-2"></i>
+                        Nhà máy này chưa cấu hình ca trực.
+                    </div>
+                }
+                else
+                {
+                    <!-- Calendar grid -->
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle mb-0" style="min-width:700px">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:110px" class="text-center">Ca trực</th>
+                                    @for (int d = 0; d < 7; d++)
+                                    {
+                                        var date = weekStart.AddDays(d);
+                                        var isToday = date == today;
+                                        <th class="text-center @(isToday ? "table-warning" : "")" style="min-width:110px">
+                                            <div class="fw-semibold">@DayLabels[d]</div>
+                                            <div class="small @(isToday ? "text-primary fw-bold" : "text-muted")">
+                                                @date.ToString("dd/MM")
+                                                @if (isToday)
+                                                {
+                                                    <span class="badge bg-primary ms-1 small">Hôm nay</span>
+                                                }
+                                            </div>
+                                        </th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var shift in shifts)
+                                {
+                                    <tr>
+                                        <td class="text-center bg-light align-middle" style="min-height:135px">
+                                            <div class="fw-semibold small">@shift.Name</div>
+                                            <div class="text-muted" style="font-size:0.75rem">
+                                                @shift.StartTime.ToString("HH\\:mm") - @shift.EndTime.ToString("HH\\:mm")
+                                            </div>
+                                        </td>
+                                        @for (int d = 0; d < 7; d++)
+                                        {
+                                            var date = weekStart.AddDays(d);
+                                            var isToday = date == today;
+                                            var assignment = GetAssignment(date, shift.Id);
+                                            <td class="text-center @(isToday ? "table-warning bg-opacity-25" : "")"
+                                                style="vertical-align:middle;padding:16px 12px;min-height:135px">
+                                                @if (assignment is not null)
+                                                {
+                                                    var totalNv = GetTotalMembers(assignment);
+                                                    var assignedClusters = GetAssignedClusterCount(assignment);
+                                                    var totalClusters = totalActiveClusters;
+                                                    var isFull = IsFullyAssigned(assignment);
+                                                    <div class="d-flex flex-column align-items-center gap-2">
+                                                        <div class="small">
+                                                            <i class="ri-team-line me-1"></i><span class="fw-semibold">@totalNv</span> NV
+                                                            <span class="text-muted mx-1">·</span>
+                                                            <i class="ri-building-2-line me-1"></i><span class="fw-semibold">@assignedClusters/@totalClusters</span> cụm
+                                                        </div>
+                                                        @if (isFull)
+                                                        {
+                                                            <span class="badge bg-success-subtle text-success border" style="font-size:0.7rem">
+                                                                Đã phân công
+                                                            </span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-warning-subtle text-warning border" style="font-size:0.7rem">
+                                                                <i class="ri-alert-line me-1"></i>Chưa hoàn tất
+                                                            </span>
+                                                        }
+                                                        <button class="btn btn-xs btn-outline-primary"
+                                                                style="font-size:0.75rem;padding:2px 8px"
+                                                                @onclick="() => NavigateToForm(date, shift.Id)">
+                                                            <i class="ri-eye-line me-1"></i>Xem chi tiết
+                                                        </button>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="d-flex justify-content-center">
+                                                        <button class="btn btn-xs btn-outline-success"
+                                                                style="font-size:0.75rem;padding:4px 10px"
+                                                                @onclick="() => NavigateToForm(date, shift.Id)">
+                                                            <i class="ri-add-line me-1"></i>Phân công
+                                                        </button>
+                                                    </div>
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

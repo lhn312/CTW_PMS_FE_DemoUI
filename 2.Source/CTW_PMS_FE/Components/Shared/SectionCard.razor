@@ -1,0 +1,40 @@
+<div class="section-card @ColorClass mb-4">
+    <div class="section-header">
+        <i class="@IconClass me-2"></i>
+        <span class="section-title">@Title</span>
+        @if (Collapsible)
+        {
+            <button type="button" class="btn btn-sm btn-link ms-auto" @onclick="ToggleCollapse">
+                <i class="fa @(IsCollapsed ? "fa-chevron-down" : "fa-chevron-up")"></i>
+            </button>
+        }
+    </div>
+    @* Luôn render section-body trong DOM để JS có thể truy cập được
+       (khi collapsed sẽ ẩn bằng display:none thay vì xóa khỏi DOM) *@
+    <div class="section-body" style="@(IsCollapsed ? "display: none;" : "")">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; }
+    [Parameter] public string ColorClass { get; set; } = "section-info";
+    [Parameter] public string IconClass { get; set; } = "fa fa-info-circle";
+    [Parameter] public bool Collapsible { get; set; } = true;
+    [Parameter] public bool InitialCollapsed { get; set; } = false;
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private bool _isCollapsed;
+
+    private bool IsCollapsed => _isCollapsed;
+
+    protected override void OnInitialized()
+    {
+        _isCollapsed = InitialCollapsed;
+    }
+
+    private void ToggleCollapse()
+    {
+        _isCollapsed = !_isCollapsed;
+    }
+}

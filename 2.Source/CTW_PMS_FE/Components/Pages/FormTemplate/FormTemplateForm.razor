@@ -1,0 +1,269 @@
+@page "/forms/create"
+@page "/forms/edit/{Id:int}"
+@inherits BasePageComponent
+@using BootstrapBlazor.Components
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.Field
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@inject IFormTemplateService FormTemplateService
+@inject IPlantService PlantService
+@inject IPlantClusterService PlantClusterService
+@inject IFieldService FieldService
+@inject ILogger<FormTemplateModel> Logger
+@inject IValidator<FormTemplateModel> FormTemplateValidator
+@inject NavigationManager Nav
+
+<PageTitle>@(Id.HasValue ? "Cập nhật biểu mẫu" : "Thêm mới biểu mẫu") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật biểu mẫu" : "Thêm mới biểu mẫu")" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">Thông tin chung</h4>
+            </div>
+            <div class="card-body">
+                @if (Template == null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else
+                {
+                    <EditForm id="form-template-form"
+                              Model="@Template"
+                              OnSubmit="ValidateAndSubmit">
+                        <div class="row">
+                            <div class="col-12">
+                                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                                {
+                                    <Alert Color="Color.Danger"><span>@ErrorMessage</span></Alert>
+                                }
+
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Đơn vị sử dụng biểu mẫu</label>
+                                        @if (Id.HasValue)
+                                        {
+                                            <input class="form-control" value="@Template.PlantName" disabled />
+                                        }
+                                        else
+                                        {
+                                            <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == "PlantId") == true ? "is-invalid" : "")}")"
+                                                         @bind-Value="Template.PlantId">
+                                                <option value="0">-- Chọn nhà máy --</option>
+                                                @foreach (var plant in Plants)
+                                                {
+                                                    <option value="@plant.Id">@plant.Name</option>
+                                                }
+                                            </InputSelect>
+                                        }
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.PlantId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Cụm xử lý <span class="text-danger">*</span></label>
+                                        <InputSelect class="@($"form-select {(validationResult?.Errors.Any(x => x.PropertyName == nameof(Template.PlantClusterId)) == true ? "is-invalid" : "")}")"
+                                                     @bind-Value="Template.PlantClusterId">
+                                            <option value="">Chọn cụm xử lý...</option>
+                                            @foreach (var c in AvailableClusters)
+                                            {
+                                                <option value="@c.Id">@c.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.PlantClusterId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Thứ tự hiển thị</label>
+                                        <InputNumber TValue="int"
+                                                     class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "DisplayOrder") == true ? "is-invalid" : "")}")"
+                                                     @bind-Value="Template.DisplayOrder" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.DisplayOrder))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã biểu mẫu <span class="text-danger">*</span></label>
+                                        <InputText class="@($"form-control text-uppercase {(validationResult?.Errors.Any(x => x.PropertyName == "Code") == true ? "is-invalid" : "")}")"
+                                                   @bind-Value="Template.Code"
+                                                   maxlength="50"
+                                                   placeholder="Nhập mã biểu mẫu" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên biểu mẫu <span class="text-danger">*</span></label>
+                                        <InputText class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "Name") == true ? "is-invalid" : "")}")"
+                                                   @bind-Value="Template.Name"
+                                                   maxlength="150"
+                                                   placeholder="Nhập tên biểu mẫu" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Template.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mô tả</label>
+                                        <InputTextArea class="form-control"
+                                                       @bind-Value="Template.Description"
+                                                       rows="3"
+                                                       maxlength="500"
+                                                       placeholder="Nhập mô tả" />
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Trạng thái</label>
+                                        <div class="form-check form-switch" style="padding-left: 2.5em;">
+                                            <InputCheckbox class="form-check-input"
+                                                           @bind-Value="Template.IsActive" />
+                                            <label class="form-check-label">
+                                                Hoạt động
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </EditForm>
+                }
+            </div>
+
+@if (Template != null)
+{
+            <div class="px-3 pb-3">
+                <div class="card border shadow-none">
+                    <div class="card-body">
+                        <div class="field-section">
+                            <label class="form-label fw-semibold mb-2">
+                                Chỉ số trong ca (@InShiftFields.Count)
+                            </label>
+                            
+                            <div class="sortable-chip-container">
+                                <SortableList OnUpdate="@OnInShiftReordered">
+                                    @foreach (var field in InShiftFields)
+                                    {
+                                        <div class="field-chip" data-tooltip="@GetFieldTooltip(field)">
+                                            <span class="drag-handle">⋮⋮</span>
+                                            <span class="field-chip-text">@field.FieldName</span>
+                                            <button type="button" 
+                                                    class="field-chip-remove" 
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="() => RemoveInShiftField(field)"
+                                                    aria-label="Xóa">×</button>
+                                        </div>
+                                    }
+                                </SortableList>
+                                
+                                <div class="tag-input-wrapper">
+                                    <input @ref="InShiftInputRef"
+                                           class="tag-input"
+                                           type="text"
+                                           autocomplete="off"
+                                           placeholder="@(InShiftFields.Any() ? "" : "Tìm và thêm chỉ số trong ca...")"
+                                           @bind="InShiftSearchText"
+                                           @bind:event="oninput"
+                                           @onfocus="() => InShiftDropdownVisible = true"
+                                           @onblur="() => Task.Delay(200).ContinueWith(_ => InvokeAsync(() => { InShiftDropdownVisible = false; StateHasChanged(); }))" />
+                                    @if (InShiftDropdownVisible && FilteredInShiftFields.Any())
+                                    {
+                                        <div class="tag-input-dropdown">
+                                            @foreach (var field in FilteredInShiftFields)
+                                            {
+                                                <div class="dropdown-item d-flex justify-content-between align-items-center" 
+                                                     @onclick:stopPropagation="true"
+                                                     @onclick="() => AddInShiftField(field)">
+                                                    <span>@field.Name</span>
+                                                    @if (!string.IsNullOrWhiteSpace(field.Unit))
+                                                    {
+                                                        <small class="text-muted ms-3">@field.Unit</small>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4" />
+
+                        <div class="field-section">
+                            <label class="form-label fw-semibold mb-2">
+                                Chỉ số cuối ca (@EndShiftFields.Count)
+                            </label>
+                            
+                            <div class="sortable-chip-container">
+                                <SortableList OnUpdate="@OnEndShiftReordered">
+                                    @foreach (var field in EndShiftFields)
+                                    {
+                                        <div class="field-chip" data-tooltip="@GetFieldTooltip(field)">
+                                            <span class="drag-handle">⋮⋮</span>
+                                            <span class="field-chip-text">@field.FieldName</span>
+                                            <button type="button" 
+                                                    class="field-chip-remove" 
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="() => RemoveEndShiftField(field)"
+                                                    aria-label="Xóa">×</button>
+                                        </div>
+                                    }
+                                </SortableList>
+                                
+                                <div class="tag-input-wrapper">
+                                    <input @ref="EndShiftInputRef"
+                                           class="tag-input"
+                                           type="text"
+                                           autocomplete="off"
+                                           placeholder="@(EndShiftFields.Any() ? "" : "Tìm và thêm chỉ số cuối ca...")"
+                                           @bind="EndShiftSearchText"
+                                           @bind:event="oninput"
+                                           @onfocus="() => EndShiftDropdownVisible = true"
+                                           @onblur="() => Task.Delay(200).ContinueWith(_ => InvokeAsync(() => { EndShiftDropdownVisible = false; StateHasChanged(); }))" />
+                                    @if (EndShiftDropdownVisible && FilteredEndShiftFields.Any())
+                                    {
+                                        <div class="tag-input-dropdown">
+                                            @foreach (var field in FilteredEndShiftFields)
+                                            {
+                                                <div class="dropdown-item d-flex justify-content-between align-items-center" 
+                                                     @onclick:stopPropagation="true"
+                                                     @onclick="() => AddEndShiftField(field)">
+                                                    <span>@field.Name</span>
+                                                    @if (!string.IsNullOrWhiteSpace(field.Unit))
+                                                    {
+                                                        <small class="text-muted ms-3">@field.Unit</small>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+}
+            @if (Template != null)
+            {
+                <div class="card-footer bg-white d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary" @onclick="NavigateBack">
+                        <i class="bi bi-x-lg"></i> Hủy
+                    </button>
+                    <button type="submit" form="form-template-form" class="btn btn-success">
+                        <i class="bi bi-save"></i> Lưu
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+}

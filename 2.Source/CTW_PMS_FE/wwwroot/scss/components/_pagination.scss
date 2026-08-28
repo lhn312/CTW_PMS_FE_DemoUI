@@ -1,0 +1,10 @@
+@import '../variables';
+
+
+.page-info {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    color: $text-muted;
+    font-size: $font-size-sm;
+} 

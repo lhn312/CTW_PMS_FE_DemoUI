@@ -1,0 +1,104 @@
+@page "/field-groups/create"
+@page "/field-groups/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.FieldGroup
+@inject IFieldGroupService FieldGroupService
+@inject ILogger<FieldGroupModel> Logger
+@inject IValidator<FieldGroupModel> FieldGroupValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật nhóm chỉ số" : "Thêm mới nhóm chỉ số") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật nhóm chỉ số" : "Thêm mới nhóm chỉ số")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Nhóm chỉ số", "/field-groups"),
+                new(Id.HasValue ? "Cập nhật nhóm chỉ số" : "Thêm mới nhóm chỉ số")
+            })" />
+
+@if (FieldGroup == null)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+    </div>
+}
+else
+{
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0"><i class="ri-stack-line align-middle me-1 text-muted"></i> Thông tin nhóm chỉ số</h4>
+            </div>
+            <div class="card-body">
+                    <EditForm Model="@FieldGroup" OnValidSubmit="HandleValidSubmit">
+                        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        {
+                            <Alert Color="Color.Danger">
+                                <span>@ErrorMessage</span>
+                            </Alert>
+                        }
+
+                        <div class="row">
+                            <div class="col-md-10 mx-auto">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã nhóm <span class="text-danger">*</span></label>
+                                        <InputText class="form-control text-uppercase"
+                                                   @bind-Value="FieldGroup.Code"
+                                                   maxlength="50"
+                                                   placeholder="Nhập mã nhóm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(FieldGroup.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên nhóm <span class="text-danger">*</span></label>
+                                        <InputText class="form-control"
+                                                   @bind-Value="FieldGroup.Name"
+                                                   maxlength="150"
+                                                   placeholder="Nhập tên nhóm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(FieldGroup.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Thứ tự hiển thị <span class="text-danger">*</span></label>
+                                        <input type="number"
+                                               min="0" max="9999"
+                                               class="form-control"
+                                               @bind="FieldGroup.DisplayOrder" />
+                                        <div class="form-text">Số nhỏ hơn sẽ hiển thị trước.</div>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(FieldGroup.DisplayOrder))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Mô tả</label>
+                                        <InputTextArea class="form-control" @bind-Value="FieldGroup.Description" rows="3" maxlength="500" placeholder="Nhập mô tả" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox class="form-check-input" @bind-Value="FieldGroup.IsActive" />
+                                            <label class="form-check-label">Hoạt động</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="/field-groups" class="btn btn-secondary">
+                                <i class="bi bi-x-lg"></i> Hủy
+                            </a>
+                            <button type="button"
+                                    class="btn btn-success"
+                                    @onclick="ValidateAndSubmit">
+                                <i class="bi bi-save"></i> Lưu
+                            </button>
+                        </div>
+                    </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+}

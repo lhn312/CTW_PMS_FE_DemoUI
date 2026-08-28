@@ -1,0 +1,83 @@
+@page "/"
+
+<PageTitle>Tổng quan - FMS</PageTitle>
+
+<div class="dashboard-page py-4">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold text-uppercase small mb-1">Phân hệ quản lý nhà máy</p>
+            <h1 class="h3 mb-1">Tổng quan nhà máy</h1>
+            <p class="text-muted mb-0">Theo dõi nhanh tình hình vận hành trong ngày.</p>
+        </div>
+        <div class="dashboard-date"><i class="ri-calendar-line me-2"></i>@DateTime.Today.ToString("dd/MM/yyyy")</div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        @foreach (var item in SummaryItems)
+        {
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card summary-card h-100 border-0">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <div class="summary-icon @item.ColorClass"><i class="@item.Icon"></i></div>
+                        <div><p class="text-muted mb-1">@item.Label</p><h2 class="h4 mb-0">@item.Value</h2></div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <div class="card h-100 border-0">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h2 class="h5 mb-1">Hoạt động gần đây</h2>
+                </div>
+                <div class="card-body px-4">
+                    @foreach (var activity in RecentActivities)
+                    {
+                        <div class="activity-item d-flex gap-3 py-3">
+                            <span class="activity-dot @activity.ColorClass"></span>
+                            <div class="flex-grow-1"><p class="fw-medium mb-1">@activity.Title</p><p class="text-muted small mb-0">@activity.Description</p></div>
+                            <span class="text-muted small text-nowrap">@activity.Time</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card h-100 border-0">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h2 class="h5 mb-1">Truy cập nhanh</h2>
+                </div>
+                <div class="card-body px-4">
+                    <div class="d-grid gap-2">
+                        <a class="quick-link" href="/plants"><span><i class="ri-building-2-line me-2"></i>Danh sách nhà máy</span><i class="ri-arrow-right-s-line"></i></a>
+                        <a class="quick-link" href="/employees"><span><i class="ri-team-line me-2"></i>Quản lý nhân viên</span><i class="ri-arrow-right-s-line"></i></a>
+                        <a class="quick-link" href="/shift-assignments"><span><i class="ri-calendar-check-line me-2"></i>Phân công ca</span><i class="ri-arrow-right-s-line"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly SummaryItem[] SummaryItems =
+    [
+        new("Nhà máy", "03", "ri-building-2-line", "bg-primary-subtle text-primary"),
+        new("Nhân viên", "32", "ri-team-line", "bg-success-subtle text-success"),
+        new("Ca đang hoạt động", "06", "ri-time-line", "bg-warning-subtle text-warning"),
+        new("Cảnh báo hôm nay", "03", "ri-alert-line", "bg-danger-subtle text-danger")
+    ];
+
+    private static readonly ActivityItem[] RecentActivities =
+    [
+        new("Ca sáng đã bắt đầu", "Đội vận hành A đã xác nhận nhận ca.", "07:00", "bg-success"),
+        new("Cập nhật thông tin thiết bị", "Máy nén khí số 02 vừa được cập nhật trạng thái.", "08:15", "bg-primary"),
+        new("Lịch bảo trì mới", "Đã tạo lịch bảo trì định kỳ cho khu vực sản xuất.", "09:30", "bg-warning")
+    ];
+
+    private sealed record SummaryItem(string Label, string Value, string Icon, string ColorClass);
+    private sealed record ActivityItem(string Title, string Description, string Time, string ColorClass);
+}

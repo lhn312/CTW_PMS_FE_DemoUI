@@ -1,0 +1,147 @@
+@using CTW_PMS_FE.Models.Department
+@using CTW_PMS_FE.Models.Employee
+@using CTW_PMS_FE.Models.ShiftAssignment
+@inject IEmployeeService EmployeeService
+
+@code {
+    [Parameter] public int PlantId { get; set; }
+    [Parameter] public List<string> ExcludedUserIds { get; set; } = [];
+    [Parameter] public EventCallback<List<ShiftAssignmentMemberModel>> OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private List<EmployeeModel> allEmployees = [];
+    private List<EmployeeModel> filtered = [];
+    private IReadOnlyList<DepartmentModel> departments = [];
+    private HashSet<string> selected = [];
+    private string search = string.Empty;
+    private int? deptId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        allEmployees = (await EmployeeService.GetEmployeesAsync(plantId: PlantId, isActive: true)).ToList();
+        departments = await EmployeeService.GetDepartmentsAsync(PlantId);
+        selected.Clear();
+        search = string.Empty;
+        deptId = null;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        filtered = allEmployees
+            .Where(e => !ExcludedUserIds.Contains(e.UserId ?? ""))
+            .Where(e => string.IsNullOrWhiteSpace(search) ||
+                e.FullName.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                e.EmployeeCode.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .Where(e => deptId == null || e.DepartmentId == deptId)
+            .ToList();
+    }
+
+    private void OnSearch(ChangeEventArgs e) { search = e.Value?.ToString() ?? ""; ApplyFilter(); }
+    private void OnDeptChange(ChangeEventArgs e) { deptId = int.TryParse(e.Value?.ToString(), out var id) ? id : null; ApplyFilter(); }
+
+    private void ToggleSelect(string userId)
+    {
+        if (selected.Contains(userId)) selected.Remove(userId);
+        else selected.Add(userId);
+    }
+
+    private async Task Confirm()
+    {
+        var result = allEmployees
+            .Where(e => selected.Contains(e.UserId ?? ""))
+            .Select(e => new ShiftAssignmentMemberModel
+            {
+                UserId = e.UserId!,
+                EmployeeCode = e.EmployeeCode,
+                FullName = e.FullName,
+                DepartmentName = e.DepartmentName
+            }).ToList();
+        await OnConfirm.InvokeAsync(result);
+    }
+}
+
+<div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.45)">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="ri-user-add-line me-2"></i>Thêm nhân viên
+                </h5>
+                <button type="button" class="btn-close" @onclick="OnCancel"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Filter -->
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-md">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text"><i class="ri-search-line"></i></span>
+                            <input type="text" class="form-control" placeholder="Tìm theo mã hoặc họ tên..."
+                                   value="@search" @oninput="OnSearch" />
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <select class="form-select form-select-sm" style="min-width:160px" @onchange="OnDeptChange">
+                            <option value="">Tất cả đơn vị/tổ</option>
+                            @foreach (var dept in departments)
+                            {
+                                <option value="@dept.Id">@dept.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                @if (!filtered.Any())
+                {
+                    <div class="text-center py-4 text-muted">
+                        <i class="ri-user-search-line fs-2 d-block mb-2"></i>
+                        Không tìm thấy nhân viên phù hợp.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive" style="max-height:360px;overflow-y:auto">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th style="width:40px"></th>
+                                    <th>Mã NV</th>
+                                    <th>Họ và tên</th>
+                                    <th class="d-none d-sm-table-cell">Đơn vị/Tổ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var emp in filtered)
+                                {
+                                    var uid = emp.UserId ?? "";
+                                    var isChecked = selected.Contains(uid);
+                                    <tr class="@(isChecked ? "table-primary" : "")" style="cursor:pointer"
+                                        @onclick="() => ToggleSelect(uid)">
+                                        <td>
+                                            <input type="checkbox" class="form-check-input" checked="@isChecked"
+                                                   @onclick:stopPropagation="true"
+                                                   @onchange="() => ToggleSelect(uid)" />
+                                        </td>
+                                        <td class="fw-medium">@emp.EmployeeCode</td>
+                                        <td>@emp.FullName</td>
+                                        <td class="d-none d-sm-table-cell text-muted small">@emp.DepartmentName</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2 text-muted small">
+                        Đã chọn <strong>@selected.Count</strong> nhân viên
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light" @onclick="OnCancel">Hủy</button>
+                <button class="btn btn-primary" @onclick="Confirm" disabled="@(!selected.Any())">
+                    <i class="ri-check-line me-1"></i>Xác nhận (@selected.Count)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

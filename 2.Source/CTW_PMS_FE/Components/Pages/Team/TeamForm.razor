@@ -1,0 +1,272 @@
+@page "/teams/create"
+@page "/teams/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Employee
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.Team
+@inject ITeamService TeamService
+@inject IPlantService PlantService
+@inject IEmployeeService EmployeeService
+@inject ILogger<TeamModel> Logger
+@inject IValidator<TeamModel> TeamValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật kíp trực" : "Thêm mới kíp trực") - FMS</PageTitle>
+<PageHeader Title="@(Id.HasValue ? "Cập nhật kíp trực" : "Thêm mới kíp trực")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Quản lý kíp trực", "/teams"),
+                new(Id.HasValue ? "Cập nhật kíp trực" : "Thêm mới kíp trực")
+            })" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+    <div class="card-header bg-white">
+        <h4 class="mb-0">
+            <i class="ri-team-line align-middle me-1 text-muted"></i>
+            Thông tin kíp trực
+        </h4>
+    </div>
+    <div class="card-body">
+        @if (Team == null)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary"></div>
+                <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+            </div>
+        }
+        else
+        {
+            <EditForm id="team-form" Model="@Team" OnSubmit="ValidateAndSubmit">
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                {
+                    <Alert Color="Color.Danger"><span>@ErrorMessage</span></Alert>
+                }
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Nhà máy <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select"
+                                value="@Team.PlantId"
+                                @onchange="PlantChanged">
+                            <option value="0">-- Chọn nhà máy --</option>
+                            @foreach (var plant in Plants)
+                            {
+                                <option value="@plant.Id">@plant.Name</option>
+                            }
+                        </select>
+                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                 PropertyName="@(nameof(Team.PlantId))"
+                                                 ShowError="true" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Mã kíp <span class="text-danger">*</span></label>
+                        <InputText class="form-control text-uppercase"
+                                   @bind-Value="Team.Code"
+                                   maxlength="20"
+                                   placeholder="Nhập mã kíp" />
+                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                 PropertyName="@(nameof(Team.Code))"
+                                                 ShowError="true" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Tên kíp <span class="text-danger">*</span></label>
+                        <InputText class="form-control"
+                                   @bind-Value="Team.Name"
+                                   maxlength="100"
+                                   placeholder="Nhập tên kíp" />
+                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                 PropertyName="@(nameof(Team.Name))"
+                                                 ShowError="true" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Mô tả</label>
+                        <InputTextArea class="form-control"
+                                       @bind-Value="Team.Description"
+                                       rows="1"
+                                       maxlength="500"
+                                       placeholder="Nhập mô tả" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <InputCheckbox class="form-check-input" @bind-Value="Team.IsActive" />
+                            <label class="form-check-label">Hoạt động</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-top mt-4 pt-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="mb-0">Danh sách thành viên</h5>
+                        <button type="button"
+                                class="btn btn-outline-primary"
+                                disabled="@(Team.PlantId == 0)"
+                                @onclick="OpenEmployeePicker">
+                            <i class="ri-user-add-line me-1"></i> Thêm thành viên
+                        </button>
+                    </div>
+                    <FluentValidationMessage ValidationResult="@validationResult"
+                                             PropertyName="@(nameof(Team.LeaderUserId))"
+                                             ShowError="true" />
+                    @if (Team.Members.Count == 0)
+                    {
+                        <div class="text-center text-muted border rounded py-4">Chưa có thành viên trong kíp.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:80px">Trưởng ca</th>
+                                    <th>Mã nhân viên</th>
+                                    <th>Họ và tên</th>
+                                    <th>Đơn vị/Tổ</th>
+                                    <th>Vai trò</th>
+                                    <th class="text-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var member in Team.Members)
+                            {
+                                <tr>
+                                    <td class="text-center">
+                                        <input class="form-check-input"
+                                               type="radio"
+                                               name="team-leader"
+                                               checked="@(Team.LeaderUserId == member.UserId)"
+                                               @onchange="() => SelectLeader(member.UserId)" />
+                                    </td>
+                                    <td class="fw-medium">@member.EmployeeCode</td>
+                                    <td>@member.FullName</td>
+                                    <td>@member.DepartmentName</td>
+                                    <td>@(Team.LeaderUserId == member.UserId ? "Trưởng ca" : "Thành viên")</td>
+                                    <td class="text-center">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger btn-icon"
+                                                title="Bỏ khỏi kíp"
+                                                aria-label="Bỏ khỏi kíp"
+                                                @onclick="() => RemoveMember(member.UserId)">
+                                            <i class="ri-delete-bin-line" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                        </div>
+                    }
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="/teams" class="btn btn-secondary">
+                        <i class="bi bi-x-lg"></i> Hủy
+                    </a>
+                    <button type="button" class="btn btn-success" @onclick="ValidateAndSubmit">
+                        <i class="bi bi-save"></i> Lưu
+                    </button>
+                </div>
+
+            </EditForm>
+        }
+    </div>
+        </div>
+    </div>
+</div>
+
+@if (ShowEmployeePicker)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+        <div class="modal-header">
+            <h5 class="modal-title">Chọn nhân viên</h5>
+            <button type="button" class="btn-close" @onclick="CloseEmployeePicker"></button>
+        </div>
+        <div class="modal-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="ri-search-line"></i></span>
+                        <input class="form-control"
+                               placeholder="Tìm mã nhân viên hoặc họ tên..."
+                               @bind="EmployeeKeyword"
+                               @bind:event="oninput" />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" @bind="DepartmentFilter">
+                        <option value="">Tất cả đơn vị/Tổ</option>
+                        @foreach (var department in Departments)
+                        {
+                            <option value="@department">@department</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center" style="width:55px">Chọn</th>
+                            <th>Mã nhân viên</th>
+                            <th>Họ và tên</th>
+                            <th>Đơn vị/Tổ</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                <tbody>
+                @foreach (var employee in FilteredEmployees)
+                {
+                    var exists = Team.Members.Any(x => x.UserId == employee.UserId);
+                    <tr class="@(exists ? "text-muted" : "")">
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   disabled="@exists"
+                                   checked="@(employee.UserId is not null && SelectedUserIds.Contains(employee.UserId))"
+                                   @onchange="e => ToggleEmployee(employee.UserId, (bool)(e.Value ?? false))" />
+                        </td>
+                        <td class="fw-medium">@employee.EmployeeCode</td>
+                        <td>@employee.FullName</td>
+                        <td>@employee.DepartmentName</td>
+                        <td>
+                            @if (exists)
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary">Đã thuộc kíp</span>
+                            }
+                            else if (employee.IsActive)
+                            {
+                                <span class="badge bg-success-subtle text-success">Hoạt động</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger">Ngừng hoạt động</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+            @if (!FilteredEmployees.Any())
+            {
+                <div class="text-center text-muted py-4">Không tìm thấy nhân viên phù hợp.</div>
+            }
+        </div>
+        <div class="modal-footer">
+            <span class="text-muted me-auto">Đã chọn @SelectedUserIds.Count nhân viên</span>
+            <button type="button" class="btn btn-light" @onclick="CloseEmployeePicker">Hủy</button>
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@(SelectedUserIds.Count == 0)"
+                    @onclick="ConfirmEmployees">
+                <i class="ri-check-line me-1"></i> Xác nhận
+            </button>
+        </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show"></div>
+}

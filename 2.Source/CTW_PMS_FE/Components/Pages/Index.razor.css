@@ -1,0 +1,14 @@
+.dashboard-page .card { border-radius: 0.75rem; box-shadow: 0 0.125rem 0.75rem rgba(30, 41, 59, 0.06); }
+.dashboard-date { padding: 0.65rem 1rem; color: #475569; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+.summary-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.summary-card:hover { transform: translateY(-2px); box-shadow: 0 0.5rem 1.25rem rgba(30, 41, 59, 0.1); }
+.summary-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: 0 0 3rem; border-radius: 0.75rem; font-size: 1.35rem; }
+.activity-item + .activity-item { border-top: 1px solid #eef0f2; }
+.activity-dot { width: 0.65rem; height: 0.65rem; flex: 0 0 0.65rem; margin-top: 0.4rem; border-radius: 50%; }
+.quick-link { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; color: #334155; background: #f8fafc; border-radius: 0.5rem; text-decoration: none; transition: color 0.2s ease, background-color 0.2s ease; }
+.quick-link:hover { color: var(--vz-primary); background: rgba(var(--vz-primary-rgb), 0.08); }
+
+@media (max-width: 575.98px) {
+    .activity-item { flex-wrap: wrap; }
+    .activity-item > .text-nowrap { width: 100%; padding-left: 1.55rem; }
+}

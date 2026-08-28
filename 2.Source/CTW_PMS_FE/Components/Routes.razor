@@ -1,0 +1,18 @@
+﻿<BootstrapBlazorRoot>
+    <Router AppAssembly="@typeof(App).Assembly" @rendermode="new InteractiveServerRenderMode(prerender: false)">
+        <Found Context="routeData">
+            @* AuthorizeRouteView và RedirectToLogin tạm tắt để chạy app không cần đăng nhập.
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                <NotAuthorized><RedirectToLogin /></NotAuthorized>
+            </AuthorizeRouteView>
+            *@
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        </Found>
+        <NotFound>
+            <PageTitle>Not found</PageTitle>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <p role="alert">Xin lỗi, không có gì trong trang này</p>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</BootstrapBlazorRoot>

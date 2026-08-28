@@ -1,0 +1,111 @@
+@page "/operation-log/{FormTemplateId:int}/end-shift/{ShiftId:int}/{DateString}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.OperationLog
+@inject IFormTemplateService FormTemplateService
+@inject IOperationLogService OperationLogService
+@inject IFieldService FieldService
+@inject IUserService UserService
+@inject NavigationManager Navigation
+
+<PageTitle>Cập nhật cuối ca - FMS</PageTitle>
+
+<PageHeader Title="@($"Cập nhật chỉ số cuối ca — {LogDate:dd/MM/yyyy}")" />
+
+@if (IsLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="text-muted mt-3">Đang tải...</p>
+    </div>
+}
+else if (Template is null)
+{
+    <div class="alert alert-warning">Không tìm thấy biểu mẫu vận hành.</div>
+}
+else
+{
+    @if (IsLocked)
+    {
+        <div class="alert alert-warning"><i class="ri-lock-line me-1"></i>Ca đã chốt, không thể chỉnh sửa.</div>
+    }
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="alert alert-danger">@ErrorMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success">@Success</div>
+    }
+
+    <div class="row g-2 mb-3">
+        <div class="col-12 d-flex flex-wrap gap-2">
+            <span class="badge bg-primary-subtle text-primary">@Template.Name</span>
+            <span class="badge bg-light text-dark">Ca @ShiftCode</span>
+            <span class="badge bg-light text-dark">@LogDate.ToString("dd/MM/yyyy")</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            @foreach (var group in EndShiftFields.GroupBy(x => string.IsNullOrWhiteSpace(x.FieldGroupName) ? "Khác" : x.FieldGroupName).OrderBy(x => x.Key))
+            {
+                <section class="mb-4">
+                    <h6 class="border-bottom pb-2 mb-3">@group.Key</h6>
+                    <div class="row g-3">
+                        @foreach (var item in group.OrderBy(x => x.FieldName))
+                        {
+                            <div class="col-md-6">
+                                <div class="border rounded p-2">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-medium">@item.FieldName</span>
+                                            @if (item.IsScada)
+                                            {
+                                                <span class="badge bg-info-subtle text-info">SCADA</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary">Nhập tay</span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(item.Unit))
+                                        {
+                                            <small class="text-muted">@item.Unit</small>
+                                        }
+                                    </div>
+                                    <div class="mt-2">
+                                        @RenderInput(item)
+                                    </div>
+                                    @if (item.IsScada)
+                                    {
+                                        <small class="text-muted d-block mt-2">
+                                            @if (item.ScadaReadAt.HasValue)
+                                            {
+                                                <span><i class="ri-refresh-line me-1"></i>Đồng bộ lúc <strong>@item.ScadaSyncAtText</strong></span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fst-italic">SCADA chưa đồng bộ</span>
+                                            }
+                                        </small>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+
+    <div class="text-end mt-3">
+        <button class="btn btn-secondary me-1" type="button" @onclick="OnBack">
+            <i class="bi bi-x-circle me-1"></i>Hủy
+        </button>
+        <button class="btn btn-primary" type="button" disabled="@IsLocked" @onclick="OnSave">
+            <i class="bi bi-save me-1"></i>Lưu cuối ca
+        </button>
+    </div>
+}

@@ -1,0 +1,17 @@
+﻿@using ValidationResult = FluentValidation.Results.ValidationResult
+
+@if (ValidationResult != null && HasError && ShowError)
+{
+    <div class="invalid-feedback d-block">
+        @ErrorMessage
+    </div>
+}
+
+@code {
+    [Parameter] public ValidationResult? ValidationResult { get; set; }
+    [Parameter] public string? PropertyName { get; set; }
+    [Parameter] public bool ShowError { get; set; } = true;
+
+    private bool HasError => ValidationResult?.Errors.Any(e => e.PropertyName == PropertyName) ?? false;
+    private string ErrorMessage => ValidationResult?.Errors.FirstOrDefault(e => e.PropertyName == PropertyName)?.ErrorMessage ?? string.Empty;
+}

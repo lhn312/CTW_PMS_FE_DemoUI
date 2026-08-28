@@ -1,0 +1,161 @@
+@page "/fields/create"
+@page "/fields/edit/{Id:int}"
+@namespace CTW_PMS_FE.Components.Pages.Field
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.Field
+@using CTW_PMS_FE.Models.FieldGroup
+@using CTW_PMS_FE.Models.ScadaTag
+@using CTW_PMS_FE.Validators
+@inject IFieldService FieldService
+@inject IFieldGroupService FieldGroupService
+@inject IScadaTagService ScadaTagService
+@inject ILogger<FieldModel> Logger
+@inject IValidator<FieldModel> FieldValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật chỉ số" : "Thêm mới chỉ số") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật chỉ số" : "Thêm mới chỉ số")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Danh mục chỉ số", "/fields"),
+                new(Id.HasValue ? "Cập nhật chỉ số" : "Thêm mới chỉ số")
+            })" />
+
+<div class="card">
+    <div class="card-header bg-white">
+        <h4 class="mb-0"><i class="ri-dashboard-3-line align-middle me-1 text-muted"></i> Thông tin chỉ số</h4>
+    </div>
+    <div class="card-body">
+        @if (Field == null)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Đang tải dữ liệu...</span>
+                </div>
+                <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+            </div>
+        }
+        else
+        {
+            <EditForm id="field-form" Model="@Field" OnSubmit="ValidateAndSubmit">
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                {
+                    <Alert Color="Color.Danger"><span>@ErrorMessage</span></Alert>
+                }
+
+                <div class="row">
+                    <div class="col-md-10 mx-auto">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Mã chỉ số <span class="text-danger">*</span></label>
+                                <InputText class="form-control text-uppercase"
+                                           @bind-Value="Field.Code"
+                                           maxlength="50"
+                                           placeholder="Nhập mã chỉ số" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.Code))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Tên chỉ số <span class="text-danger">*</span></label>
+                                <InputText class="form-control"
+                                           @bind-Value="Field.Name"
+                                           maxlength="150"
+                                           placeholder="Nhập tên chỉ số" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.Name))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Nhóm chỉ số</label>
+                                <Select class="w-100" TValue="int?" Items="@FieldGroupSelectItems"
+                                        @bind-Value="Field.FieldGroupId" ShowSearch="true" SkipValidate="true" />
+                                <div class="form-text">Không chọn = chỉ số độc lập.</div>
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.FieldGroupId))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Đơn vị tính</label>
+                                <InputText class="@($"form-control {(validationResult?.Errors.Any(x => x.PropertyName == "Unit") == true ? "is-invalid" : "")}")"
+                                           @bind-Value="Field.Unit"
+                                           maxlength="30"
+                                           placeholder="Ví dụ: tấn, m/ph, °C" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.Unit))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Kiểu dữ liệu <span class="text-danger">*</span></label>
+                                <Select class="w-100" TValue="FieldDataType" Items="@DataTypeSelectItems"
+                                        @bind-Value="Field.DataType" ShowSearch="false" SkipValidate="true" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.DataType))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Số chữ số thập phân</label>
+                                <input type="number"
+                                       min="0" max="10"
+                                       class="form-control"
+                                       @bind="Field.DecimalPlaces"
+                                       disabled="@(Field.DataType != FieldDataType.Number)" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.DecimalPlaces))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Loại chỉ số <span class="text-danger">*</span></label>
+                                <Select class="w-100" TValue="FieldScope" Items="@FieldScopeSelectItems"
+                                        @bind-Value="Field.FieldScope" ShowSearch="false" SkipValidate="true" />
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.FieldScope))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label d-flex align-items-center gap-2">
+                                    <span>SCADA Tag</span>
+                                    <span class="badge @DataSourceBadgeClass">Nguồn dữ liệu: @DataSourceLabel</span>
+                                </label>
+                                <Select class="w-100"
+                                        TValue="string"
+                                        Items="@ScadaTagSelectItems"
+                                        @bind-Value="Field.ScadaTagKey"
+                                        ShowSearch="true"
+                                        SkipValidate="true" />
+                                @if (IsScada && SelectedScadaTag is not null)
+                                {
+                                    <div class="mt-2 small text-muted">
+                                        <i class="ri-checkbox-circle-line text-success"></i>
+                                         Đã chọn: <strong class="font-monospace">@SelectedScadaTag.TagKey</strong>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="form-text">Không chọn = nguồn dữ liệu nhập thủ công.</div>
+                                }
+                                <FluentValidationMessage ValidationResult="@validationResult"
+                                                         PropertyName="@(nameof(Field.ScadaTagKey))"
+                                                         ShowError="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Trạng thái sử dụng</label>
+                                <div class="form-check form-switch mt-2" style="padding-left: 2.5em;">
+                                    <InputCheckbox class="form-check-input" @bind-Value="Field.IsActive" />
+                                    <label class="form-check-label">@(Field.IsActive ? "Đang sử dụng" : "Ngừng sử dụng")</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="/fields" class="btn btn-secondary"><i class="bi bi-x-lg"></i> Hủy</a>
+                    <button type="button" class="btn btn-success" @onclick="ValidateAndSubmit">
+                        <i class="bi bi-save"></i> Lưu
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>

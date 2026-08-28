@@ -1,0 +1,477 @@
+@inherits LayoutComponentBase
+
+@using CTW_PMS_FE.Components.Components
+@using Microsoft.AspNetCore.Components.Sections
+
+@inject IAuthService AuthService
+@inject IUserService UserService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject LoadingService LoadingService
+@inject IMenuService MenuService
+@inject IMenuPermissionService MenuPermissionService
+@inject IFormTemplateService FormTemplateService
+
+<PageTitle>FMS - Phân hệ quản lý nhà máy</PageTitle>
+
+<div id="layout-wrapper">
+    <!--  App Menu  -->
+    <div class="app-menu navbar-menu">
+        <!-- LOGO -->
+        <div class="navbar-brand-box">
+            <!-- Dark Logo-->
+            <a href="/" class="logo">
+                <img src="images/logo_stroke.png" alt="" height="100">
+            </a>
+            <button type="button" class="btn btn-sm p-0 fs-20 header-item float-end btn-vertical-sm-hover"
+                    id="vertical-hover">
+                <i class="ri-record-circle-line"></i>
+            </button>
+        </div>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="dropdown sidebar-user m-1 rounded">
+                    <button type="button" class="btn material-shadow-none" id="page-header-user-dropdown"
+                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <span class="d-flex align-items-center gap-2">
+                            <img class="rounded header-profile-user" src="images/default-ava.png" alt="Header Avatar">
+                            <span class="text-start">
+                                <span class="d-block fw-medium sidebar-user-name-text">@Username</span>
+                                <span class="d-block fs-14 sidebar-user-name-sub-text">
+                                    <i class="ri ri-circle-fill fs-10 text-success align-baseline"></i>
+                                    <span class="align-middle">Online</span>
+                                </span>
+                            </span>
+                        </span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end">
+                        <h6 class="dropdown-header">Xin chào @Username!</h6>
+                        <a class="dropdown-item" @onclick="HandleChangePassword" style="cursor: pointer;">
+                            <i class="mdi mdi-cog-outline text-muted fs-16 align-middle me-1"></i>
+                            <span class="align-middle">@Resources.LoginResource.Update_Password</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <a class="dropdown-item text-danger" @onclick="HandleLogout" style="cursor: pointer;">
+                            <i class="mdi mdi-logout text-muted fs-16 align-middle me-1"></i>
+                            <span class="align-middle">@Resources.LoginResource.Logout</span>
+                        </a>
+                    </div>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <div id="scrollbar">
+            <div class="container-fluid">
+                <div id="two-column-menu"></div>
+                <ul class="navbar-nav" id="navbar-nav">
+                    @if (Menus != null)
+                    {
+                        @foreach (var menu in Menus)
+                        {
+                            @if (menu.Items != null && menu.Items.Any())
+                            {
+                                var menuIndex = Menus.IndexOf(menu);
+                                var menuId = $"menu{menuIndex}";
+                                var isOpen = IsMenuOpen(menuId);
+                                <!-- Menu with submenu -->
+                                <li class="nav-item">
+                                    <a class="nav-link menu-link @(IsParentActive(menu) ? "active" : "")" href="javascript:void(0)"
+                                       @onclick="() => ToggleMenu(menuId)"
+                                       role="button" aria-expanded="@isOpen">
+                                        <i class="@menu.Icon"></i> <span>@menu.Text</span>
+                                        <i class="@(isOpen ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line") ms-auto"></i>
+                                    </a>
+                                    <div class="menu-dropdown @(isOpen ? "show" : "collapse")">
+                                        <ul class="nav nav-sm flex-column">
+                                            @foreach (var subItem in menu.Items)
+                                            {
+                                                <li class="nav-item">
+                                                    <a href="@subItem.Url" class="nav-link @(IsActiveMenuItem(subItem.Url) ? "active" : "")" data-key="t-@subItem">
+                                                        @subItem.Text
+                                                    </a>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </li>
+                            }
+                            else
+                            {
+                                <!-- Single menu item -->
+                                <li class="nav-item">
+                                    <a class="nav-link menu-link @(IsActiveMenuItem(menu.Url) ? "active" : "")" href="@menu.Url">
+                                        <i class="@menu.Icon"></i> <span>@menu.Text</span>
+                                    </a>
+                                </li>
+                            }
+                        }
+                    }
+                </ul>
+            </div>
+            <!-- Sidebar -->
+        </div>
+
+        <div class="sidebar-background"></div>
+    </div>
+    <!-- Left Sidebar End -->
+    <!-- Vertical Overlay mobile  -->
+    <div class="vertical-overlay"></div>
+
+    <!-- Content and Footer Wrapper -->
+    <div class="main-content">
+        <header id="page-topbar">
+            <div class="layout-width">
+                <div class="navbar-header">
+                    <div class="d-flex">
+                        <!-- LOGO -->
+                        <div class="navbar-brand-box horizontal-logo">
+                            <a href="/" class="logo logo-dark">
+                                <span class="logo-sm">
+                                    <img src="images/logo-login.png" alt="" height="22">
+                                </span>
+                                <span class="logo-lg">
+                                    <img src="images/logo-login.png" alt="" height="40">
+                                </span>
+                            </a>
+
+                            <a href="/" class="logo logo-light">
+                                <span class="logo-sm">
+                                    <img src="images/logo-login.png" alt="" height="22">
+                                </span>
+                                <span class="logo-lg">
+                                    <img src="images/logo-login.png" alt="" height="40">
+                                </span>
+                            </a>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-sm px-3 fs-16 header-item vertical-menu-btn topnav-hamburger material-shadow-none"
+                                id="topnav-hamburger-icon">
+                            <span class="hamburger-icon">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="d-flex align-items-center">
+                        <AuthorizeView>
+                            <Authorized>
+                                <div class="dropdown ms-sm-3 header-item topbar-user">
+                                    <button type="button" class="btn material-shadow-none"
+                                            id="page-header-user-dropdown-top" data-bs-toggle="dropdown"
+                                            aria-haspopup="true" aria-expanded="false">
+                                        <span class="d-flex align-items-center">
+                                            <img class="rounded-circle header-profile-user" src="images/default-ava.png"
+                                                 alt="Header Avatar">
+                                            <span class="text-start ms-xl-2">
+                                                <span class="d-none d-xl-inline-block ms-1 fw-medium user-name-text">@Username</span>
+                                                <span class="d-none d-xl-block ms-1 fs-12 user-name-sub-text">
+                                                    FMS
+                                                    User
+                                                </span>
+                                            </span>
+                                        </span>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end">
+                                        <h6 class="dropdown-header">Xin chào @Username!</h6>
+                                        <a class="dropdown-item" @onclick="HandleChangePassword"
+                                           style="cursor: pointer;">
+                                            <i class="mdi mdi-cog-outline text-muted fs-16 align-middle me-1"></i>
+                                            <span class="align-middle">@Resources.LoginResource.Update_Password</span>
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                        <a class="dropdown-item text-danger" @onclick="HandleLogout"
+                                           style="cursor: pointer;">
+                                            <i class="mdi mdi-logout text-muted fs-16 align-middle me-1"></i>
+                                            <span class="align-middle">@Resources.LoginResource.Logout</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </Authorized>
+                            <NotAuthorized>
+                                <a href="/login" class="btn btn-primary ms-3">Login</a>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <!-- Scrollable area below fixed topbar -->
+        <div class="main-content-body">
+            <!-- Page Header from child pages -->
+            <div class="page-header-bar">
+                <SectionOutlet SectionName="PageHeaderSection" />
+            </div>
+            <!-- Page-content: body + footer cùng luồng scroll; footer chỉ thấy khi cuộn tới cuối -->
+            <div class="page-content">
+                <BootstrapBlazorRoot>
+                    @Body
+                </BootstrapBlazorRoot>
+                <LoadingState />
+                <div class="footer border-top page-content-footer">
+                    <div class="container-fluid">
+                        <div class="row">
+                            <div class="col-sm-6">
+                                @($"Copyright © {DateTime.Now.Year}") <a href="https://ctn-cantho.com.vn" target="_blank"
+                                                                         class="text-primary">CANTHOWASSCO</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End Page-content -->
+
+    </div>
+    <!-- end main content-->
+    <!-- End Content and Footer Wrapper -->
+</div>
+<!-- END layout-wrapper -->
+@code {
+    private bool isSidebarCollapsed;
+    private bool ShowTabInHeader { get; set; } = true;
+    private bool IsFixedHeader { get; set; } = true;
+    private bool IsFixedFooter { get; set; } = true;
+    private bool ShowFooter { get; set; } = true;
+    private string Username { get; set; }
+    private string Name { get; set; }
+    private List<MenuItem>? Menus;
+    private List<MenuPermissionDetailModel>? MenuPermissions;
+    private Dictionary<string, bool> MenuStates = new Dictionary<string, bool>();
+
+    private bool _navigated = false;
+
+    private void ToggleMenu(string menuId)
+    {
+        // Close all other menus
+        var keys = MenuStates.Keys.ToList();
+        foreach (var key in keys)
+        {
+            if (key != menuId)
+            {
+                MenuStates[key] = false;
+            }
+        }
+
+        // Toggle current menu
+        MenuStates[menuId] = !MenuStates.GetValueOrDefault(menuId, false);
+        StateHasChanged();
+    }
+
+    private bool IsMenuOpen(string menuId)
+    {
+        return MenuStates.GetValueOrDefault(menuId, false);
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        NavigationManager.NavigateTo("/login");
+    }
+
+    private async Task HandleChangePassword()
+    {
+        NavigationManager.NavigateTo("/changepassword");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        try
+        {
+            LoadingService.Show("Loading...");
+            // Tạm tắt kiểm tra AuthenticationState và chuyển hướng /login để chạy app không cần đăng nhập.
+            // var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            // var currentUrl = NavigationManager.Uri;
+            // if (!authState.User.Identity?.IsAuthenticated ?? true)
+            // {
+            //     if (!currentUrl.Contains("/login")) _navigated = true;
+            // }
+            // Name = authState.User?.Identity?.Name ?? string.Empty;
+            // var userNameClaim = authState?.User?.FindFirst("Username");
+            // if (userNameClaim != null) Username = userNameClaim.Value;
+            Name = "FMS User";
+            Username = "FMS User";
+
+            await InitializeMenus();
+        }
+        finally
+        {
+            LoadingService.Hide();
+        }
+    }
+
+    private async Task InitializeMenus()
+    {
+        var models = await MenuService.GetAllAsync();
+        var activeMenus = models.Where(m => m.isActive).ToList();
+        // get menu permissions for current user
+        var getmenuPermissionsTask = MenuPermissionService.GetUserMenuPermissionsAsync();
+        await Task.WhenAll(getmenuPermissionsTask);
+        MenuPermissions = getmenuPermissionsTask.Result;
+        var MenuPermissionIds = MenuPermissions.Where(p => HasMenuViewAccess(p.Permissions))
+                                            .Select(p => p.MenuId)
+                                            .Distinct()
+                                            .ToList();
+
+        var filteredMenuIds = activeMenus.Where(p => MenuPermissionIds.Contains(p.Id)).ToList();
+        activeMenus = filteredMenuIds;
+
+        var idToMenuItem = new Dictionary<int, MenuItem>();
+        foreach (var m in activeMenus)
+        {
+            var text = string.IsNullOrWhiteSpace(m.Text) ? m.Name : m.Text;
+            idToMenuItem[m.Id] = new MenuItem
+            {
+                Text = text,
+                Icon = m.Icon,
+                Url = m.Url,
+                IsCollapsed = true,
+                Items = new List<MenuItem>()
+            };
+        }
+
+        var parentIdToChildren = new Dictionary<int, List<MenuItem>>();
+        foreach (var m in activeMenus.Where(x => x.ParentId.HasValue))
+        {
+            if (idToMenuItem.TryGetValue(m.Id, out var child))
+            {
+                var parentId = m.ParentId!.Value;
+                if (!parentIdToChildren.TryGetValue(parentId, out var list))
+                {
+                    list = new List<MenuItem>();
+                    parentIdToChildren[parentId] = list;
+                }
+                list.Add(child);
+            }
+        }
+
+        Menus = activeMenus
+            .Where(m => !m.ParentId.HasValue)
+            .Select(m => idToMenuItem[m.Id])
+            .OrderBy(mi => activeMenus.FirstOrDefault(x => string.Equals(x.Text ?? x.Name, mi.Text, StringComparison.OrdinalIgnoreCase) && !x.ParentId.HasValue)?.Index ?? 0)
+            .ThenBy(mi => mi.Text)
+            .ToList();
+
+        foreach (var parent in Menus)
+        {
+            // assign children list if exists
+            var model = activeMenus.FirstOrDefault(x => string.Equals(x.Text ?? x.Name, parent.Text, StringComparison.OrdinalIgnoreCase) && !x.ParentId.HasValue);
+            if (model != null && parentIdToChildren.TryGetValue(model.Id, out var children))
+            {
+                parent.Items = children.OrderBy(x => activeMenus.FirstOrDefault(m => string.Equals(m.Text ?? m.Name, x.Text, StringComparison.OrdinalIgnoreCase) && m.ParentId.HasValue)?.Index ?? 0)
+                                     .ThenBy(x => x.Text)
+                                     .ToList();
+            }
+            else
+            {
+                parent.Items ??= new List<MenuItem>();
+            }
+        }
+
+        await InjectDynamicOperationLogChildrenAsync();
+        InitializeMenuStatesFromActive();
+    }
+
+    private async Task InjectDynamicOperationLogChildrenAsync()
+    {
+        if (Menus is null) return;
+        var parent = Menus.FirstOrDefault(m =>
+            string.Equals(m.Text, "Ghi nhật ký vận hành", StringComparison.OrdinalIgnoreCase));
+        if (parent is null) return;
+
+        // Menu cha chỉ dùng để đóng/mở danh sách biểu mẫu, không điều hướng.
+        parent.Url = null;
+
+        var templates = await FormTemplateService.GetFormTemplatesAsync(plantId: null, isActive: true);
+        var existing = parent.Items?.ToList() ?? new List<MenuItem>();
+        foreach (var t in templates)
+        {
+            existing.Add(new MenuItem
+            {
+                Text = t.Name,
+                Url = $"/operation-log/{t.Id}",
+            });
+        }
+        parent.Items = existing;
+    }
+
+    private static bool HasMenuViewAccess(int permissions)
+    {
+        var permissionValue = (MenuPermissionType)permissions;
+        if (permissionValue == MenuPermissionType.None)
+            return false;
+
+        // Rule: nếu có bất kỳ quyền thao tác nào (All/Create/Update/Delete) thì phải được xem menu.
+        return permissionValue.HasFlag(MenuPermissionType.View)
+               || permissionValue.HasFlag(MenuPermissionType.All)
+               || permissionValue.HasFlag(MenuPermissionType.Create)
+               || permissionValue.HasFlag(MenuPermissionType.Update)
+               || permissionValue.HasFlag(MenuPermissionType.Delete);
+    }
+
+    private async Task<bool> HasPermissionForDanhMuc()
+    {
+        var listRole = await UserService.GetUserRolesAsync();
+        return listRole.Any(role => role == "Administrators" || role == "Manager");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _navigated)
+        {
+            NavigationManager.NavigateTo("/login", true);
+        }
+    }
+
+    // Add this method to check if any child menu item is active
+    private bool IsParentActive(MenuItem parentMenu)
+    {
+        if (parentMenu.Items == null || !parentMenu.Items.Any())
+            return false;
+
+        return parentMenu.Items.Any(item => IsActiveMenuItem(item.Url));
+    }
+    private bool IsActiveMenuItem(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        try
+        {
+            var currentPath = new Uri(NavigationManager.Uri).AbsolutePath.Trim('/');
+
+            var menuPath = url.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? new Uri(url).AbsolutePath.Trim('/')
+                : url.Trim('/');
+
+            if (string.IsNullOrEmpty(menuPath))
+                return string.IsNullOrEmpty(currentPath);
+
+            return string.Equals(currentPath, menuPath, StringComparison.OrdinalIgnoreCase)
+                   || currentPath.StartsWith(menuPath + "/", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // call this after Menus is built in InitializeMenus to open parents that contain the active child
+    private void InitializeMenuStatesFromActive()
+    {
+        MenuStates.Clear();
+        if (Menus == null) return;
+
+        for (int i = 0; i < Menus.Count; i++)
+        {
+            var parent = Menus[i];
+            var menuId = $"menu{i}";
+            var shouldOpen = IsParentActive(parent) || IsActiveMenuItem(parent.Url);
+            MenuStates[menuId] = shouldOpen;
+        }
+    }
+}

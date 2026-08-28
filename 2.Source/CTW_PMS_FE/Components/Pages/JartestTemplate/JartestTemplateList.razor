@@ -1,0 +1,178 @@
+@page "/jartest-templates"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.JartestTemplate
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@inject IJartestTemplateService JartestTemplateService
+@inject IPlantService PlantService
+@inject IPlantClusterService PlantClusterService
+@inject ILogger<JartestTemplateModel> Logger
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Quản lý biểu mẫu Jartest - FMS</PageTitle>
+
+<PageHeader Title="Danh sách biểu mẫu Jartest" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white d-flex align-items-center w-100">
+                <h4 class="mb-0">
+                    <i class="ri-test-tube-line align-middle me-1 text-muted"></i>
+                    Danh sách biểu mẫu Jartest
+                </h4>
+                <button class="btn btn-primary d-inline-flex align-items-center text-nowrap"
+                        style="margin-left: auto;"
+                        @onclick="NavigateToCreate">
+                    <i class="ri-add-line align-middle me-1"></i> Thêm biểu mẫu
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-12 col-md">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ri-search-line"></i></span>
+                            <input class="form-control"
+                                   @bind="Keyword"
+                                   @bind:event="oninput"
+                                   @onkeypress="OnKeyPress"
+                                   placeholder="Tìm theo mã hoặc tên biểu mẫu Jartest..." />
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    @onclick="HandleSearch">
+                                <i class="bi bi-search"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    @onclick="ClearFilters">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100"
+                                style="min-width:200px"
+                                @bind-Value="SelectedPlantId"
+                                @bind-Value:after="HandlePlantChanged">
+                            @foreach (var plant in Plants)
+                            {
+                                <option value="@plant.Id">@plant.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100"
+                                style="min-width:180px"
+                                @bind-Value="SelectedClusterId"
+                                @bind-Value:after="HandleSearch"
+                                disabled="@(!SelectedPlantId.HasValue)">
+                            <option value="">Tất cả cụm xử lý</option>
+                            @foreach (var cluster in AvailableClusters)
+                            {
+                                <option value="@cluster.Id">@cluster.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100"
+                                style="min-width:155px"
+                                @bind-Value="statusId"
+                                @bind-Value:after="HandleSearch">
+                            <option value="-1">Tất cả trạng thái</option>
+                            <option value="1">Hoạt động</option>
+                            <option value="0">Ngừng hoạt động</option>
+                        </InputSelect>
+                    </div>
+                </div>
+
+                @if (Templates is null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else if (!Templates.Any())
+                {
+                    <div class="text-center py-5">
+                        <i class="ri-inbox-line fs-1 text-muted"></i>
+                        <h5 class="text-muted mt-2">Không có dữ liệu</h5>
+                        <p class="text-muted">Không tìm thấy biểu mẫu Jartest phù hợp với bộ lọc.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive table-card">
+                        <table class="table table-hover align-middle mb-2">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:60px">STT</th>
+                                    <th>Mã biểu mẫu</th>
+                                    <th>Tên biểu mẫu</th>
+                                    <th>Nhà máy</th>
+                                    <th>Cụm xử lý</th>
+                                    <th class="text-center" style="width:110px">Số lượng chỉ số</th>
+                                    <th class="text-center" style="width:90px">Thứ tự</th>
+                                    <th class="text-center">Trạng thái</th>
+                                    <th class="text-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Templates.Count; i++)
+                                {
+                                    var item = Templates[i];
+                                    <tr style="cursor:pointer" @onclick="() => NavigateToEdit(item.Id)">
+                                        <td class="text-center">@((CurrentPage - 1) * PageSize + i + 1)</td>
+                                        <td class="fw-medium">@item.Code</td>
+                                        <td>@item.Name</td>
+                                        <td>@item.PlantName</td>
+                                        <td>@(item.ClusterName ?? "—")</td>
+                                        <td class="text-center">@item.FieldCount</td>
+                                        <td class="text-center">@item.DisplayOrder</td>
+                                        <td class="text-center">
+                                            @if (item.IsActive)
+                                            {
+                                                <span class="badge bg-success-subtle text-success">Hoạt động</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger">Ngừng hoạt động</span>
+                                            }
+                                        </td>
+                                        <td class="text-center text-nowrap" @onclick:stopPropagation="true">
+                                            <button class="btn btn-sm btn-outline-info me-1"
+                                                    title="Xem chi tiết"
+                                                    aria-label="Xem chi tiết"
+                                                    @onclick="() => NavigateToEdit(item.Id)">
+                                                <i class="ri-eye-line"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-primary me-1"
+                                                    title="Chỉnh sửa"
+                                                    aria-label="Chỉnh sửa"
+                                                    @onclick="() => NavigateToEdit(item.Id)">
+                                                <i class="ri-edit-line"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    title="Xóa" aria-label="Xóa"
+                                                    @onclick="() => DeleteTemplate(item.Id)">
+                                                <i class="ri-delete-bin-line"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-3">
+                        <CustomPagination CurrentPage="@CurrentPage"
+                                          TotalItems="@TotalItems"
+                                          PageSize="@PageSize"
+                                          OnPageChangeCallback="OnPageChange"
+                                          OnPageSizeChangeCallback="OnPageSizeChange" />
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

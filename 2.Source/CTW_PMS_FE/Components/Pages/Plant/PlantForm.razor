@@ -1,0 +1,93 @@
+@page "/plants/create"
+@page "/plants/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Plant
+@inject IPlantService PlantService
+@inject ILogger<PlantForm> Logger
+@inject IValidator<PlantModel> PlantValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật nhà máy" : "Thêm mới nhà máy") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật nhà máy" : "Thêm mới nhà máy")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Quản lý nhà máy", "/plants"),
+                new(Id.HasValue ? "Cập nhật nhà máy" : "Thêm mới nhà máy")
+            })" />
+
+@if (Plant == null)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+    </div>
+}
+else
+{
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0"><i class="ri-building-line align-middle me-1 text-muted"></i> Thông tin nhà máy</h4>
+            </div>
+            <div class="card-body">
+                    <EditForm Model="@Plant" OnValidSubmit="HandleValidSubmit">
+                        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        {
+                            <Alert Color="Color.Danger">
+                                <span>@ErrorMessage</span>
+                            </Alert>
+                        }
+
+                        <div class="row">
+                            <div class="col-md-10 mx-auto">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã nhà máy <span class="text-danger">*</span></label>
+                                        <InputText class="form-control text-uppercase"
+                                                   @bind-Value="Plant.Code"
+                                                   maxlength="50"
+                                                   placeholder="Nhập mã nhà máy" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Plant.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên nhà máy <span class="text-danger">*</span></label>
+                                        <InputText class="form-control"
+                                                   @bind-Value="Plant.Name"
+                                                   maxlength="150"
+                                                   placeholder="Nhập tên nhà máy" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(Plant.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Địa chỉ</label>
+                                        <InputTextArea class="form-control" @bind-Value="Plant.Address" rows="2" maxlength="300" placeholder="Nhập địa chỉ nhà máy" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox class="form-check-input" @bind-Value="Plant.IsActive" />
+                                            <label class="form-check-label">@(Plant.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="/plants" class="btn btn-secondary">
+                                <i class="bi bi-x-lg"></i> Hủy
+                            </a>
+                            <button type="button"
+                                    class="btn btn-success"
+                                    @onclick="ValidateAndSubmit">
+                                <i class="bi bi-save"></i> Lưu
+                            </button>
+                        </div>
+                    </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+}

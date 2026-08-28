@@ -1,0 +1,37 @@
+##BaseEndPoint: /api/v1/
+##Login
+POST account/login
+
+##Material group
+GET common/materialgroup
+##Material
+GetAll with keyword:
+GET material/gets
+Get with Id
+GET material/get/{id}
+Create
+POST material/create 
+Update
+POST material/update?id={id}
+Delete
+POST material.delete?id={id}
+##UnitOfMeasurement: 
+GET common/unitofmeasure
+##StockIn
+GetAll with keyword:
+GET stockin/gets
+Get with Id
+GET stockin/get/{id}
+Create
+POST stockin/create 
+Update
+POST stockin/update?id={id}
+##StockOut
+GetAll with keyword:
+GET stockout/getall
+Get with Id
+GET stockout/get/{id}
+Create
+POST stockout/create 
+Update
+POST stockout/update?id={id}

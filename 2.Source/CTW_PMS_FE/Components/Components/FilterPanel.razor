@@ -1,0 +1,50 @@
+﻿@using Microsoft.AspNetCore.Components
+@using CTW_PMS_FE.Models.Common
+<div class="filter-panel mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <button class="btn btn-sm btn-outline-secondary me-2" @onclick="ToggleAdvancedFilter">
+                <i class="bi @(ShowAdvancedFilter ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                @(ShowAdvancedFilter ? Resources.Common.SimpleSearch : Resources.Common.AdvancedSearch)
+            </button>
+       
+        </div>
+    </div>
+
+    <div class="basic-filters mb-3">
+        @BasicFilters
+    </div>
+
+    @if (ShowAdvancedFilter)
+    {
+        <div class="advanced-filters">
+            @AdvancedFilters
+        </div>
+    }
+  
+</div>
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Filters";
+
+    [Parameter]
+    public bool ShowAdvancedFilter { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> ShowAdvancedFilterChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnClearCallback { get; set; }
+
+    [Parameter]
+    public RenderFragment BasicFilters { get; set; }
+
+    [Parameter]
+    public RenderFragment AdvancedFilters { get; set; }
+
+    private async Task ToggleAdvancedFilter()
+    {
+        ShowAdvancedFilter = !ShowAdvancedFilter;
+        await ShowAdvancedFilterChanged.InvokeAsync(ShowAdvancedFilter);
+    }
+} 

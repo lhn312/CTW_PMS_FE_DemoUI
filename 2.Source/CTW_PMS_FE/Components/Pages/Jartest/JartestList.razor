@@ -1,0 +1,197 @@
+@page "/jartests"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.Jartest
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@inject IJartestService JartestService
+@inject IPlantService PlantService
+@inject IPlantClusterService PlantClusterService
+@inject ILogger<JartestModel> Logger
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Quản lý phiếu Jartest - FMS</PageTitle>
+
+<PageHeader Title="Danh sách phiếu Jartest" />
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white d-flex align-items-center w-100">
+                <h4 class="mb-0">
+                    <i class="ri-flask-line align-middle me-1 text-muted"></i>
+                    Danh sách phiếu Jartest
+                </h4>
+                <button class="btn btn-primary d-inline-flex align-items-center text-nowrap"
+                        style="margin-left: auto;"
+                        @onclick="NavigateToCreate">
+                    <i class="ri-add-line align-middle me-1"></i> Thêm phiếu
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-12 col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ri-search-line"></i></span>
+                            <input class="form-control"
+                                   @bind="Keyword"
+                                   @bind:event="oninput"
+                                   @onkeypress="OnKeyPress"
+                                   placeholder="Tìm theo mã phiếu hoặc người thực hiện..." />
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    @onclick="HandleSearch">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <input type="date" class="form-control" style="min-width:150px"
+                               @bind="LogDate" @bind:format="yyyy-MM-dd" @bind:after="HandleSearch" />
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100" style="min-width:160px"
+                                     @bind-Value="SelectedPlantId" @bind-Value:after="HandlePlantChanged">
+                            @foreach (var p in Plants)
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100" style="min-width:160px"
+                                     @bind-Value="SelectedClusterId" @bind-Value:after="HandleSearch">
+                            <option value="">Tất cả cụm xử lý</option>
+                            @foreach (var c in AvailableClusters)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <InputSelect class="form-select w-100" style="min-width:150px"
+                                     @bind-Value="statusId" @bind-Value:after="HandleSearch">
+                            <option value="-1">Trạng thái phiếu</option>
+                            <option value="1">Nháp</option>
+                            <option value="2">Hoàn thành</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-6 col-sm-auto">
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                @onclick="ClearFilters">
+                            <i class="bi bi-x-lg me-1"></i>
+                        </button>
+                    </div>
+                </div>
+
+                @if (Items is null)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+                    </div>
+                }
+                else if (!Items.Any())
+                {
+                    <div class="text-center py-5">
+                        <i class="ri-inbox-line fs-1 text-muted"></i>
+                        <h5 class="text-muted mt-2">Không có dữ liệu</h5>
+                        <p class="text-muted">Không tìm thấy phiếu Jartest phù hợp với bộ lọc.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive table-card">
+                        <table class="table table-hover align-middle mb-2">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width:60px">STT</th>
+                                    <th>Mã phiếu</th>
+                                    <th>Ngày thực hiện</th>
+                                    <th>Ca trực</th>
+                                    <th>Mốc giờ</th>
+                                    <th>Biểu mẫu Jartest</th>
+                                    <th>Cụm xử lý</th>
+                                    <th>Người thực hiện</th>
+                                    <th class="text-center">Trạng thái phiếu</th>
+                                    <th class="text-center">Trạng thái đồng bộ</th>
+                                    <th class="text-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Items.Count; i++)
+                                {
+                                    var item = Items[i];
+                                    <tr style="cursor:pointer" @onclick="() => NavigateToEdit(item.Id)">
+                                        <td class="text-center">@((CurrentPage - 1) * PageSize + i + 1)</td>
+                                        <td class="fw-medium">@item.Code</td>
+                                        <td>@item.LogDate.ToString("dd/MM/yyyy")</td>
+                                        <td>@item.ShiftName</td>
+                                        <td>@item.RecordTime.ToString("HH:mm")</td>
+                                        <td>@item.JartestTemplateName</td>
+                                        <td>@(item.ClusterName ?? "—")</td>
+                                        <td>@item.PerformedByName</td>
+                                        <td class="text-center">
+                                            @if (item.Status == JartestStatus.Completed)
+                                            {
+                                                <span class="badge bg-success-subtle text-success">Hoàn thành</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary">Nháp</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            @RenderSyncBadge(item.SyncStatus)
+                                        </td>
+                                        <td class="text-center text-nowrap" @onclick:stopPropagation="true">
+                                            @if (item.SyncStatus == JartestSyncStatus.Failed)
+                                            {
+                                                <button class="btn btn-sm btn-outline-warning me-1"
+                                                        title="Đồng bộ lại"
+                                                        aria-label="Đồng bộ lại"
+                                                        @onclick="() => ResyncAsync(item.Id)">
+                                                    <i class="ri-refresh-line"></i>
+                                                </button>
+                                            }
+                                            <button class="btn btn-sm btn-outline-primary me-1"
+                                                    title="Cập nhật"
+                                                    aria-label="Cập nhật"
+                                                    @onclick="() => NavigateToEdit(item.Id)">
+                                                <i class="ri-edit-line"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    title="Xóa" aria-label="Xóa"
+                                                    @onclick="() => DeleteJartest(item.Id)">
+                                                <i class="ri-delete-bin-line"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-3">
+                        <CustomPagination CurrentPage="@CurrentPage"
+                                          TotalItems="@TotalItems"
+                                          PageSize="@PageSize"
+                                          OnPageChangeCallback="OnPageChange"
+                                          OnPageSizeChangeCallback="OnPageSizeChange" />
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RenderFragment RenderSyncBadge(JartestSyncStatus status) => status switch
+    {
+        JartestSyncStatus.NotSynced => @<span class="badge bg-secondary-subtle text-secondary">Chưa đồng bộ</span>,
+        JartestSyncStatus.Pending => @<span class="badge bg-info-subtle text-info">Đang đồng bộ</span>,
+        JartestSyncStatus.Synced => @<span class="badge bg-success-subtle text-success">Đã đồng bộ</span>,
+        JartestSyncStatus.Failed => @<span class="badge bg-danger-subtle text-danger">Đồng bộ lỗi</span>,
+        _ => @<span class="badge bg-light text-dark">—</span>
+    };
+}

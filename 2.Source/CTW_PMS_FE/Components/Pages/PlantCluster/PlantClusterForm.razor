@@ -1,0 +1,114 @@
+@page "/plant-clusters/create"
+@page "/plant-clusters/edit/{Id:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.PlantCluster
+@inject IPlantClusterService PlantClusterService
+@inject IPlantService PlantService
+@inject ILogger<PlantClusterForm> Logger
+@inject IValidator<PlantClusterModel> PlantClusterValidator
+
+<PageTitle>@(Id.HasValue ? "Cập nhật cụm nhà máy" : "Thêm mới cụm nhà máy") - FMS</PageTitle>
+
+<PageHeader Title="@(Id.HasValue ? "Cập nhật cụm nhà máy" : "Thêm mới cụm nhà máy")"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem>
+            {
+                new("Quản lý cụm nhà máy", "/plant-clusters"),
+                new(Id.HasValue ? "Cập nhật cụm nhà máy" : "Thêm mới cụm nhà máy")
+            })" />
+
+@if (PlantCluster == null)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+    </div>
+}
+else
+{
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h4 class="mb-0"><i class="ri-node-tree align-middle me-1 text-muted"></i> Thông tin cụm nhà máy</h4>
+            </div>
+            <div class="card-body">
+                    <EditForm Model="@PlantCluster" OnValidSubmit="HandleValidSubmit">
+                        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        {
+                            <Alert Color="Color.Danger">
+                                <span>@ErrorMessage</span>
+                            </Alert>
+                        }
+
+                        <div class="row">
+                            <div class="col-md-10 mx-auto">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Nhà máy <span class="text-danger">*</span></label>
+                                        <InputSelect class="form-select"
+                                                     @bind-Value="PlantCluster.PlantId">
+                                            <option value="0">-- Chọn nhà máy --</option>
+                                            @foreach (var plant in Plants)
+                                            {
+                                                <option value="@plant.Id">@plant.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(PlantCluster.PlantId))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mã cụm <span class="text-danger">*</span></label>
+                                        <InputText class="form-control text-uppercase"
+                                                   @bind-Value="PlantCluster.Code"
+                                                   maxlength="20"
+                                                   placeholder="Nhập mã cụm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(PlantCluster.Code))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Tên cụm <span class="text-danger">*</span></label>
+                                        <InputText class="form-control"
+                                                   @bind-Value="PlantCluster.Name"
+                                                   maxlength="100"
+                                                   placeholder="Nhập tên cụm" />
+                                        <FluentValidationMessage ValidationResult="@validationResult"
+                                                                 PropertyName="@(nameof(PlantCluster.Name))"
+                                                                 ShowError="true" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mô tả</label>
+                                        <InputTextArea class="form-control"
+                                                       @bind-Value="PlantCluster.Description"
+                                                       rows="3"
+                                                       maxlength="500"
+                                                       placeholder="Nhập mô tả" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox class="form-check-input"
+                                                           @bind-Value="PlantCluster.IsActive" />
+                                            <label class="form-check-label">Hoạt động</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="/plant-clusters" class="btn btn-secondary">
+                                <i class="bi bi-x-lg"></i> Hủy
+                            </a>
+                            <button type="button"
+                                    class="btn btn-success"
+                                    @onclick="ValidateAndSubmit">
+                                <i class="bi bi-save"></i> Lưu
+                            </button>
+                        </div>
+                    </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+}

@@ -1,0 +1,42 @@
+@inject LoadingService LoadingService
+@if (_isLoading)
+{
+    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" 
+         style="background-color: rgba(255, 255, 255, 0.8); z-index: 9999;">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">@LoadingMessage</span>
+        </div>
+    </div>
+}
+
+@code {
+    
+    private bool _isLoading { get; set; }
+
+    [Parameter]
+    public string LoadingMessage { get; set; } = "Loading...";
+
+    protected override void OnInitialized()
+    {
+        LoadingService.OnLoadingStateChanged += LoadingChanged;
+        LoadingService.OnMessageChanged += MessageChanged;
+    }
+
+    private void LoadingChanged(object sender, bool isLoading)
+    {
+        _isLoading = isLoading;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void MessageChanged(object sender, string message)
+    {
+        LoadingMessage = message;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        LoadingService.OnLoadingStateChanged -= LoadingChanged;
+        LoadingService.OnMessageChanged -= MessageChanged;
+    }
+} 

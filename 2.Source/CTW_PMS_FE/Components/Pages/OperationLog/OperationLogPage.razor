@@ -1,0 +1,64 @@
+@page "/operation-log/{FormTemplateId:int}"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Enums
+@using CTW_PMS_FE.Models.FormTemplate
+@using CTW_PMS_FE.Models.OperationLog
+@using CTW_PMS_FE.Models.Plant
+@using CTW_PMS_FE.Models.ShiftAssignment
+@inject IFormTemplateService FormTemplateService
+@inject IOperationLogService OperationLogService
+@inject IPlantService PlantService
+@inject IShiftAssignmentService ShiftAssignmentService
+@inject IUserService UserService
+@inject ILogger<FormTemplateModel> Logger
+
+<PageTitle>@(Template?.Name ?? "Nhật ký vận hành") - FMS</PageTitle>
+
+<PageHeader Title="@(Template?.Name ?? "Nhật ký vận hành")">
+    <ActionButtons>
+        <InputDate class="form-control operation-log-date-input"
+                   @bind-Value="SelectedDate"
+                   @bind-Value:after="LoadData" />
+         <a class="btn btn-outline-secondary operation-log-history-button" href="@HistoryUrl">
+            <i class="ri-history-line me-1"></i>Lịch sử
+        </a>
+    </ActionButtons>
+</PageHeader>
+
+@if (IsLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="text-muted mt-3">Đang tải nhật ký vận hành...</p>
+    </div>
+}
+else if (Template is null)
+{
+    <div class="alert alert-warning">Không tìm thấy biểu mẫu vận hành.</div>
+}
+else if (Day is null || Day.Shifts.Count == 0)
+{
+    <div class="alert alert-info">Chưa có nhật ký cho ngày này.</div>
+}
+else
+{
+    <div class="mb-2 d-flex flex-wrap gap-2 small text-muted">
+        <span><i class="ri-building-line me-1"></i>@(Plants.FirstOrDefault(p => p.Id == SelectedPlantId)?.Name ?? "—")</span>
+        <span>·</span>
+        <span><i class="ri-calendar-line me-1"></i>@SelectedDate.ToString("dd/MM/yyyy")</span>
+        <span>·</span>
+        <span><i class="ri-file-settings-line me-1"></i>@Template.Name</span>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12">
+            <OperationLogDayTable Shifts="@OrderedShifts"
+                                  FormFields="@(Template?.FormFields ?? new List<FormFieldModel>())"
+                                  Assignments="@ShiftAssignments"
+                                  OnUpdate="@(args => NavigateUpdate(args.Shift, args.RecordTime))"
+                                  OnEndShift="@(shift => NavigateEndShift(shift))"
+                                  OnClose="@(shift => NavigateCloseShift(shift))"
+                                  OnFieldHistory="@(args => NavigateFieldHistory(args.FieldId, args.ShiftId, args.RecordTime))" />
+        </div>
+    </div>
+}

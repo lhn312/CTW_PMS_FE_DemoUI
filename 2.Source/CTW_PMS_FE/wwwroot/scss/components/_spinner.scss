@@ -1,0 +1,23 @@
+@import '../variables';
+
+.spinner-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba($white-color, 0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: $zindex-modal;
+}
+
+.spinner-container {
+    text-align: center;
+}
+
+.spinner-message {
+    color: $gray-color;
+    font-size: 0.9rem;
+} 

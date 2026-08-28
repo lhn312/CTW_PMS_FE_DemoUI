@@ -1,0 +1,128 @@
+@page "/plants"
+@inherits BasePageComponent
+@using CTW_PMS_FE.Models.Plant
+@inject IPlantService PlantService
+@inject ILogger<PlantList> Logger
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Quản lý nhà máy - FMS</PageTitle>
+
+<PageHeader Title="Quản lý nhà máy"
+            BreadcrumbItems="@(new List<PageHeader.BreadcrumbItem> { new("Quản lý nhà máy") })">
+</PageHeader>
+
+<div class="card mt-3 border-0 shadow-sm">
+    <div class="card-header bg-white d-flex align-items-center w-100">
+        <h4 class="mb-0">
+            <i class="ri-building-2-line align-middle me-1 text-muted"></i>
+            Danh sách nhà máy
+        </h4>
+        <button class="btn btn-primary d-inline-flex align-items-center text-nowrap"
+                style="margin-left: auto;"
+                type="button"
+                @onclick="NavigateToCreate">
+            <i class="ri-add-line align-middle me-1"></i> Thêm mới
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="row g-2 align-items-center mb-3">
+            <div class="col-12 col-md-8 col-lg-6">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="ri-search-line"></i></span>
+                    <input class="form-control" placeholder="Tìm theo mã, tên hoặc địa chỉ..."
+                           @bind="Keyword" @bind:event="oninput" @onkeypress="OnKeyPress" />
+                    <button class="btn btn-outline-secondary" type="button" @onclick="HandleSearch"><i class="bi bi-search"></i></button>
+                    <button class="btn btn-outline-secondary" type="button" @onclick="ClearFilters"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+            <div class="col-6 col-lg-auto">
+                <InputSelect class="form-select"
+                             style="min-width:170px"
+                             @bind-Value="statusId"
+                             @bind-Value:after="HandleSearch">
+                    <option value="-1">Tất cả trạng thái</option>
+                    <option value="1">Hoạt động</option>
+                    <option value="0">Ngừng hoạt động</option>
+                </InputSelect>
+            </div>
+        </div>
+
+@if (Plants == null)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Đang tải dữ liệu...</span>
+        </div>
+        <p class="text-muted mt-3">Đang tải dữ liệu...</p>
+    </div>
+}
+else if (!Plants.Any())
+{
+    <div class="text-center py-5">
+        <div class="mb-4 empty-state-content">
+            <i class="bi bi-file-earmark-excel empty-state-icon" style="font-size: 3rem; color: #6c757d;"></i>
+        </div>
+        <h5 class="text-muted">Không có dữ liệu</h5>
+    </div>
+}
+else
+{
+            <div class="table-responsive table-card">
+                <table class="table table-hover align-middle mb-2">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center" style="width:60px">STT</th>
+                            <th>Mã nhà máy</th>
+                            <th>Tên nhà máy</th>
+                            <th>Địa chỉ</th>
+                            <th>Trạng thái</th>
+                            <th class="text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Plants.Count; i++)
+                        {
+                            var item = Plants[i];
+                            <tr style="cursor:pointer" @onclick="() => NavigateToEdit(item.Id)">
+                                <td class="text-center">@((CurrentPage - 1) * PageSize + i + 1)</td>
+                                <td class="fw-medium">@item.Code</td>
+                                <td>@item.Name</td>
+                                <td class="text-muted">@(string.IsNullOrWhiteSpace(item.Address) ? "—" : item.Address)</td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success-subtle text-success">Hoạt động</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger">Ngừng hoạt động</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap" @onclick:stopPropagation="true">
+                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                            title="Sửa"
+                                            aria-label="Sửa"
+                                            @onclick="() => NavigateToEdit(item.Id)">
+                                        <i class="ri-edit-line"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            title="Xóa"
+                                            aria-label="Xóa"
+                                            @onclick="() => DeletePlant(item.Id)">
+                                        <i class="ri-delete-bin-line"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-3 py-3">
+                <CustomPagination CurrentPage="@CurrentPage"
+                                  TotalItems="@TotalItems"
+                                  OnPageChangeCallback="OnPageChange"
+                                  OnPageSizeChangeCallback="OnPageSizeChange" />
+            </div>
+}
+    </div>
+</div>
